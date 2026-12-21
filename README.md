@@ -1,0 +1,113 @@
+# 衡 Banlance
+
+> 为 macOS 打造的电池健康与散热控制中心，对标 AlDente Pro + Macs Fan Control Pro。
+> 原生 Swift + SwiftUI，自研实现，**不包含任何第三方运行时代码**（MIT License）。
+
+![概览](docs/screenshots/01-overview.png)
+
+| 电池 | 散热 | 关于 |
+|---|---|---|
+| ![电池](docs/screenshots/02-battery.png) | ![散热](docs/screenshots/03-cooling.png) | ![关于](docs/screenshots/04-about.png) |
+
+## 这是什么
+
+「衡」把两件 Mac 用户最常折腾的事放进同一个深色界面里：
+
+- **充电管理**：50–100% 充电上限、Top Up 临时充满、主动放电、航行模式、过热保护、
+  校准流程、定时任务、健康/循环/温度/功率分流可视化、健康历史曲线。
+- **散热管理**：每把风扇实时/最小/最大/目标转速、安静/均衡/性能预设、
+  可拖拽温度曲线编辑器、按可选传感器自动调速、全部温度传感器枚举、CPU/GPU 大字温度与走势。
+- **菜单栏面板**：电量与 Helper 状态、插电/断电功率分流图、充电上限快切、左右风扇独立钉速、CPU/GPU/转速、
+  一键恢复系统自动，以及「关于作者」入口。
+- **数据自主**：默认只写本机；授权后才生成报告，还可选上传到**你自己的 GitHub 仓库**；
+  检查更新读取 **GitHub Releases** 的最新 tag。
+- **安全兜底优先于用户设置**：95°C 无条件全速；≥85°C 风扇至少 70%；主 App 退出/超时/温度读不到时
+  自动恢复系统 Auto；所有 SMC 写入都回读校验，失败自动回滚。
+
+这不是一个假装"所有功能都可用"的工具：不同机型、不同 macOS 版本可写的 SMC 键并不相同，界面会直接显示哪些能力可用、哪些受系统限制。
+
+## 目录结构
+
+```
+Banlance/
+├── Package.swift                  SwiftPM（macOS 13+，Swift 5 语言模式）
+├── Sources/
+│   ├── BanlanceKit/               共享库：SMC 传输与编解码、电池/风扇/传感器读取、策略、协议与校验、支撑模块
+│   ├── BanlanceDaemon/            特权 Helper（唯一下发 SMC 写入的进程）
+│   ├── BanlanceProbe/             只读诊断 CLI（banlance-probe）
+│   └── BanlanceApp/               SwiftUI 应用（6 页 + 菜单栏 + 快捷指令 App Intents）
+├── Tests/BanlanceKitTests/        Swift Testing 单元测试（26 项 / 5 套件）
+├── Resources/                     Info.plist、LaunchDaemon plist、AppIcon.icns
+├── scripts/                       build_app.sh、build_intel.sh / build_arm64.sh / build_universal.sh、run_tests.sh、install-helper.sh、uninstall-helper.sh、make_icon.swift
+├── windows/                       Windows 版（WPF C# 源码 + build.ps1 + Inno Setup 打包脚本，未在本机验证）
+├── docs/                          调研、设计、支持矩阵、构建、使用说明、FAQ、验证报告、更新日志、截图
+├── dist/                          构建产物（.app / .zip / .dmg）
+├── LICENSE                        MIT
+└── THIRD_PARTY_NOTICES.md         参考来源与许可声明
+```
+
+## 快速开始
+
+环境要求：macOS 13 或更高；本机仅需 Command Line Tools（完整 Xcode 可选）。
+
+```sh
+# 1) 运行单元测试
+sh scripts/run_tests.sh
+
+# 2) 构建 .app + .zip + .dmg（当前架构，ad-hoc 签名）
+sh scripts/build_app.sh
+
+# 2b) 构建 Intel + Apple 芯片通用包（分别编译后 lipo，仅需 Command Line Tools）
+sh scripts/build_universal_lipo.sh
+
+# 3) 运行应用
+open dist/Banlance.app
+```
+
+- 首次打开：因当前使用 **ad-hoc 签名**（无 Apple Developer 账号），首次需在访达中**右键 → 打开**，
+  或执行 `xattr -dr com.apple.quarantine dist/Banlance.app`。
+- 应用默认**只读模式**运行：可查看电量、温度、风扇、功率分流、耗电 App 排行等。
+- 启用控制：进入「设置 → 特权 Helper → 安装」，输入一次管理员密码。Helper 安装为 LaunchDaemon
+  `/Library/LaunchDaemons/com.banlance.helper.plist`，是唯一能写 SMC 的进程。
+- 卸载 Helper：设置页点「卸载 Helper 并恢复默认」，或 `sudo /bin/sh dist/Banlance.app/Contents/Resources/uninstall-helper.sh`。
+  卸载会先把充电上限恢复 100%、风扇恢复系统 Auto，再移除文件。
+
+更多说明见：
+
+- [使用说明与功能清单](docs/USAGE.md)
+- [卸载与恢复默认](docs/UNINSTALL.md)
+- [FAQ 与受系统限制说明](docs/FAQ.md)
+- [机型支持矩阵](docs/SUPPORT_MATRIX.md)
+- [选型调研与许可证结论](docs/RESEARCH.md)
+- [设计与安全模型](docs/DESIGN.md)
+- [构建、签名、分发与发布节奏](docs/BUILD.md)
+- [逐项验收报告（含证据与未验证项）](docs/VERIFICATION.md)
+- [更新日志](docs/RELEASE_NOTES.md)
+
+## 验证状态一览（摘要）
+
+本机实测环境：**MacBookPro16,1（Intel i9-9880H，T2，x86_64），macOS 26.7.3，仅 Command Line Tools**。
+
+| 项目 | 状态 |
+|---|---|
+| 编译（App / Helper / Probe，Release） | 已验证 |
+| 单元测试 26 项 / 5 套件 | 已验证，全部通过 |
+| 只读硬件采集（SMC 1164 键 / 50 温度键 / 2 风扇 / 电池与适配器） | 已验证（真机） |
+| 构建 .app / .zip / .dmg、ad-hoc 签名校验 | 已验证 |
+| Intel + Apple 芯片通用包（`lipo` 双架构） | 已验证（x86_64 + arm64） |
+| 特权 Helper 安装与管理员授权流程 | 已验证（安装 / 卸载 / 重装） |
+| 充电上限写入（BCLM）与回读校验 | 已验证（真机，写 80% 回读一致） |
+| 风扇强制与曲线调速（F0/F1） | 已验证（真机） |
+| 左右风扇**单独**钉速（Per-fan pin） | 已验证（真机，两把风扇独立写入） |
+| 主动放电 / 航行模式 | 受机型限制（本机 ACEN 不可写，界面明确提示） |
+| 中英双语界面（六页逐页核对） | 已验证（截图比对） |
+| 菜单栏卡片面板 | 编译通过，外观未逐项人工核对 |
+| GitHub 上报 / GitHub Releases 检查更新 | 代码已实现，未联网实测 |
+| Apple Silicon 实机、其他 Intel 机型、macOS 13–15 | 未验证（无设备） |
+| Windows 版 | 仅源码与脚本，未编译、未验证 |
+
+完整逐项结果、实测数据与复现命令见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+
+## 许可
+
+[MIT](LICENSE) © 2026 衡 Banlance contributors。参考来源与许可说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

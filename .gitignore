@@ -1,0 +1,7 @@
+dist/
+.build/
+.build-*/
+.screenshots-tmp/
+*.dmg
+*.zip
+.DS_Store
