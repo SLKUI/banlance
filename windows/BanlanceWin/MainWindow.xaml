@@ -211,6 +211,15 @@
                     </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
+                            <TextBlock Text="❤️ 支持这个项目" Style="{StaticResource H2}"/>
+                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" LineHeight="20"
+                                       Text="本项目由作者在业余时间维护。&#x0a;目前进度：项目终于跑通了，消耗了 2300 多万 token，部分头发自愿撤离了阵地 😿；吃掉了一桶泡面，还加了一根肠和一个卤蛋，奖励自己 🍜；作者正因为期待大家的反馈，兴奋得睡不着觉 😝。&#x0a;&#x0a;如果这个软件帮到了你，欢迎请我吃桶泡面，或者喝杯咖啡。毕竟 Bug 不会自己消失，但泡面可以。🤓&#x0a;· 国内：微信 / 支付宝（自愿，金额随意）&#x0a;· 不打赏也完全没关系：Star、Issue、PR 都欢迎，我会边吃泡面边看。"/>
+                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Text="Sponsored list / 感谢支持：名单与上榜方式见仓库根目录 SPONSORS.md（只有明确同意公开的昵称才会出现，其余记为匿名支持者）。macOS 版可在「关于 → 支持项目」直接弹出收款码。"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
                             <TextBlock Text="检查更新" Style="{StaticResource H2}"/>
                             <TextBlock Style="{StaticResource Dim}" Text="未配置更新源时如实显示「未配置」。配置方式：环境变量 BANLANCE_UPDATE_FEED 或程序目录 update-feed.txt（HTTPS JSON：version/notes/url/sha256）。"/>
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
