@@ -39,6 +39,9 @@ if [ -d "$ROOT/Resources/en.lproj" ]; then
     mkdir -p "$APP/Contents/Resources/en.lproj"
     cp "$ROOT/Resources/en.lproj/Localizable.strings" "$APP/Contents/Resources/en.lproj/Localizable.strings"
 fi
+if [ -f "$ROOT/SPONSORS.md" ]; then
+    cp "$ROOT/SPONSORS.md" "$APP/Contents/Resources/SPONSORS.md"
+fi
 if [ -f "$ROOT/Resources/author-avatar.png" ]; then
     cp "$ROOT/Resources/author-avatar.png" "$APP/Contents/Resources/author-avatar.png"
 fi

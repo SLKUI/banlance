@@ -53,6 +53,13 @@ xattr -dr com.apple.quarantine /Applications/Banlance.app
 
 逐项能力探测结果、受系统限制的机型差异与验证证据，见 `docs/VERIFICATION.md`。
 
+## 支持项目与致谢 / Support & Thanks
+
+App 的「关于 → 支持项目」新增赞赏入口：海外 Ko-fi / PayPal（即将开放），国内微信赞赏 / 支付宝赞赏（点击弹出收款码，自愿支持）。「关于」页另有「感谢支持 / Thanks」名单，读取仓库根目录的 `SPONSORS.md`；只有明确同意公开的昵称才会出现，其余记为「匿名支持者」。
+详情见 [README 的支持章节](https://github.com/SLKUI/banlance#支持这个项目--support-this-project) 与 [SPONSORS.md](https://github.com/SLKUI/banlance/blob/main/SPONSORS.md)。
+
+The About page now has a **Support** area: Ko-fi / PayPal for global (coming soon), WeChat / Alipay tip buttons for China that pop a QR sheet (fully voluntary). A **Thanks** card reads `SPONSORS.md` from the repo root — only nicknames explicitly cleared for publication appear, everyone else is listed as “Anonymous”.
+
 ## 许可
 
 MIT。参考来源与许可声明见 `THIRD_PARTY_NOTICES.md`。

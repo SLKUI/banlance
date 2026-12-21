@@ -17,6 +17,7 @@ struct AboutView: View {
                 .frame(width: 360)
             }
             helpCard
+            SponsorsCard()
             licenseCard
         }
     }
@@ -110,10 +111,19 @@ struct AboutView: View {
 enum AuthorChannels {
     /// 上线前填入 Ko-fi 主页地址，例如 https://ko-fi.com/yuanliu
     static let kofiURL = ""
+    /// 内置默认主页（author.json 里对应字段为空时使用，保证老用户也能看到入口）
+    static let threadsURL = "https://www.threads.com/@badger.856855?invite=0"
+    static let redditURL = "https://www.reddit.com/u/yuan_01/s/6iwhrfQhZm"
+    static let xURL = "https://x.com/jacks95036?s=11"
+    static let githubURL = "https://github.com/SLKUI"
+    static let xhsURL = "https://xhslink.com/o/AYgjFNm3k1Y"
+    static let biliURL = "https://b23.tv/QfgzN8H"
 }
 
 private struct AuthorCard: View {
     @EnvironmentObject var model: AppModel
+    @State private var qrSheet: SponsorQR?
+    @State private var showLetter = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -157,19 +167,26 @@ private struct AuthorCard: View {
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 9) {
-                ForEach(authorLinks, id: \.self) { link in
-                    Button { NSWorkspace.shared.open(link) } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: linkIcon(link))
-                            Text(linkTitle(link))
+            if !authorLinks.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L("关注作者："))
+                        .font(.bText(11.5, .medium))
+                        .foregroundStyle(Color.bText3)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 200), spacing: 9, alignment: .leading)],
+                              alignment: .leading, spacing: 9) {
+                        ForEach(authorLinks, id: \.self) { link in
+                            Button { NSWorkspace.shared.open(link) } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: linkIcon(link))
+                                    Text(linkTitle(link)).lineLimit(1).fixedSize()
+                                }
+                                .fixedSize()
+                            }
+                            .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: false, compact: true))
                         }
                     }
-                    .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: false, compact: true))
                 }
-                Spacer()
             }
-            .opacity(authorLinks.isEmpty ? 0 : 1)
 
             if !model.author.thanksNote.isEmpty {
                 HStack(alignment: .top, spacing: 9) {
@@ -183,13 +200,16 @@ private struct AuthorCard: View {
                 .background(Color.bOverlay(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
 
-            sectionHeader(L("支持作者"), note: L("任选一个顺手的渠道即可"))
-            HStack(alignment: .top, spacing: 14) {
-                kofiTile
-                qrTile(kind: "pay", title: L("微信赞赏"), hint: L("微信收款码"))
-                qrTile(kind: "alipay", title: L("支付宝赞赏"), hint: L("支付宝收款码"))
-                Spacer()
+            sectionHeader(L("支持项目"), note: L("完全自愿，金额随意"))
+            supportLetter
+            HStack(alignment: .top, spacing: 26) {
+                overseasGroup
+                domesticGroup
+                Spacer(minLength: 0)
             }
+            Text(SponsorCopy.noPressure)
+                .font(.bText(11.5)).foregroundStyle(Color.bText3)
+                .fixedSize(horizontal: false, vertical: true)
 
             sectionHeader(L("找到我"), note: L("交流群、问题反馈都在这"))
             HStack(alignment: .top, spacing: 14) {
@@ -200,6 +220,94 @@ private struct AuthorCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 2)
+        .sheet(item: $qrSheet) { q in
+            SponsorQRSheet(kind: q.kind, title: q.title, model: model)
+        }
+    }
+
+    // MARK: - 支持项目
+
+    private var supportLetter: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(SponsorCopy.supportTitle)
+                .font(.bText(14, .bold)).foregroundStyle(Color.bText)
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(SponsorCopy.lines, id: \.self) { line in
+                    Text(line).font(.bText(11.5)).foregroundStyle(Color.bText2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 14) {
+                Text(SponsorCopy.globalHint).font(.bText(11)).foregroundStyle(Color.bText3)
+                Text(SponsorCopy.cnHint).font(.bText(11)).foregroundStyle(Color.bText3)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.bOverlay(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+
+    private var overseasGroup: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("海外 / Global")).font(.bText(10.5, .semibold)).foregroundStyle(Color.bText3)
+            supportButton(icon: "cup.and.saucer.fill", title: L("Support on Ko-fi"),
+                          tint: Color(red: 0.96, green: 0.30, blue: 0.40),
+                          enabled: !AuthorChannels.kofiURL.isEmpty) {
+                guard let u = URL(string: AuthorChannels.kofiURL) else { return }
+                NSWorkspace.shared.open(u)
+            }
+            HStack(spacing: 6) {
+                Text(L("建议金额")).font(.bText(10)).foregroundStyle(Color.bText3)
+                ForEach(["$3", "$5", "$10"], id: \.self) { a in
+                    Text(a).font(.bNum(10.5, .semibold)).foregroundStyle(Color.bText2)
+                        .padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(Color.bOverlay(0.06), in: Capsule())
+                }
+            }
+            supportButton(icon: "creditcard.fill", title: "PayPal", tint: .bBlue, enabled: false) {}
+        }
+        .frame(width: 236, alignment: .leading)
+    }
+
+    private var domesticGroup: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("国内 / China")).font(.bText(10.5, .semibold)).foregroundStyle(Color.bText3)
+            supportButton(icon: "message.fill", title: L("微信赞赏"), tint: .bGreen, enabled: true) {
+                qrSheet = SponsorQR(kind: "pay", title: L("微信赞赏"))
+            }
+            supportButton(icon: "a.circle.fill", title: L("支付宝赞赏"), tint: .bBlue, enabled: true) {
+                qrSheet = SponsorQR(kind: "alipay", title: L("支付宝赞赏"))
+            }
+            Text(L("点击按钮弹出收款码，金额随意"))
+                .font(.bText(10)).foregroundStyle(Color.bText3)
+        }
+        .frame(width: 236, alignment: .leading)
+    }
+
+    private func supportButton(icon: String, title: String, tint: Color, enabled: Bool,
+                               action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: icon).font(.system(size: 12, weight: .semibold))
+                Text(title).font(.bText(12.5, .semibold)).lineLimit(1).fixedSize()
+                Spacer(minLength: 0)
+                if !enabled {
+                    Text(L("即将开放")).font(.bText(10)).foregroundStyle(Color.bText3)
+                } else {
+                    Image(systemName: "arrow.up.right").font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Color.bText3)
+                }
+            }
+            .foregroundStyle(enabled ? Color.white : Color.bText3)
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(enabled ? tint.opacity(0.85) : Color.bOverlay(0.05),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.bOverlay(enabled ? 0.16 : 0.07), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
     }
 
     /// 内置作者头像（随 App 打包，只读）
@@ -271,7 +379,19 @@ private struct AuthorCard: View {
     }
 
     private var authorLinks: [URL] {
-        let raw = [model.author.xURL, model.author.githubURL, model.author.xhsURL, model.author.biliURL]
+        let a = model.author
+        func pick(_ v: String, _ d: String) -> String {
+            let t = v.trimmingCharacters(in: .whitespaces)
+            return t.isEmpty ? d : t
+        }
+        let raw = [
+            pick(a.xURL, AuthorChannels.xURL),
+            pick(a.githubURL, AuthorChannels.githubURL),
+            pick(a.xhsURL, AuthorChannels.xhsURL),
+            pick(a.biliURL, AuthorChannels.biliURL),
+            pick(a.threadsURL, AuthorChannels.threadsURL),
+            pick(a.redditURL, AuthorChannels.redditURL),
+        ]
         var out: [URL] = []
         for r in raw where !r.trimmingCharacters(in: .whitespaces).isEmpty {
             if let u = URL(string: r.trimmingCharacters(in: .whitespaces)), !out.contains(u) { out.append(u) }
@@ -286,7 +406,7 @@ private struct AuthorCard: View {
                 if !out.contains(u) { out.append(u) }
             }
         }
-        return Array(out.prefix(5))
+        return Array(out.prefix(6))
     }
 
     private func linkTitle(_ url: URL) -> String {
@@ -294,6 +414,8 @@ private struct AuthorCard: View {
         if host.contains("github.com") { return "GitHub" }
         if host.contains("bilibili.com") || host.contains("b23.tv") { return "Bilibili" }
         if host.contains("xhslink.com") || host.contains("xiaohongshu.com") { return L("小红书") }
+        if host.contains("threads.com") || host.contains("threads.net") { return "Threads" }
+        if host.contains("reddit.com") { return "Reddit" }
         if host.contains("x.com") || host.contains("twitter.com") { return "X" }
         if url.scheme == "mailto" { return L("发邮件") }
         return L("访问主页")
@@ -305,6 +427,8 @@ private struct AuthorCard: View {
         if url.scheme == "mailto" { return "envelope.fill" }
         if host.contains("bilibili.com") || host.contains("b23.tv") || host.contains("youtube.com") { return "play.rectangle.fill" }
         if host.contains("xhslink.com") || host.contains("xiaohongshu.com") { return "book.fill" }
+        if host.contains("threads.com") || host.contains("threads.net") { return "at" }
+        if host.contains("reddit.com") { return "bubble.left.and.bubble.right.fill" }
         if host.contains("x.com") || host.contains("twitter.com") { return "xmark" }
         return "link"
     }
@@ -537,4 +661,95 @@ enum LicenseInfo {
     static let projectNotices: [LicenseEntry] = [
         LicenseEntry(name: L("衡 Banlance（本项目）"), license: "MIT", note: L("自研 Swift / SwiftUI + 特权 Helper，全部源码随附")),
     ]
+}
+
+// MARK: - 赞助二维码弹窗
+
+struct SponsorQR: Identifiable {
+    let kind: String
+    let title: String
+    var id: String { kind }
+}
+
+struct SponsorQRSheet: View {
+    let kind: String
+    let title: String
+    let model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(title).font(.bText(18, .bold)).foregroundStyle(Color.bText)
+            Text(L("自愿支持 · 金额随意")).font(.bText(12)).foregroundStyle(Color.bText2)
+            if let img = model.qrImage(kind: kind) {
+                Image(nsImage: img).resizable().interpolation(.high).scaledToFit()
+                    .frame(width: 240, height: 240)
+                    .padding(12)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: "qrcode").font(.system(size: 44, weight: .light)).foregroundStyle(Color.bText3)
+                    Text(L("收款码待补充")).font(.bText(12)).foregroundStyle(Color.bText3)
+                }
+                .frame(width: 240, height: 240)
+                .background(Color.bOverlay(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    .foregroundStyle(Color.bOverlay(0.12)))
+            }
+            Text(L("不打赏也能用全部功能，Star / Issue / PR 同样欢迎。"))
+                .font(.bText(11)).foregroundStyle(Color.bText3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 300)
+            Button(L("关闭")) { dismiss() }
+                .buttonStyle(CapsuleButtonStyle(tint: .bText2, filled: false, compact: true))
+        }
+        .padding(26)
+        .frame(width: 380)
+        .background(Color.bBg)
+    }
+}
+
+// MARK: - 感谢支持名单
+
+private struct SponsorsCard: View {
+    @State private var sponsors: [Sponsor] = Sponsors.load()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle(L("感谢支持"), subtitle: L("只有明确同意公开的昵称才会出现在这里"), icon: "heart.fill", tint: .bRed) {
+                Pill(text: Lf("%d 位支持者", sponsors.count), color: .bRed, icon: "person.2.fill")
+            }
+            if sponsors.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "cup.and.saucer.fill").font(.system(size: 12)).foregroundStyle(Color.bAmber)
+                    Text(L("还没有公开的赞助者。想成为第一个？到上面的「支持项目」请作者喝杯咖啡。"))
+                        .font(.bText(11.5)).foregroundStyle(Color.bText3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 340), spacing: 10, alignment: .leading)],
+                          alignment: .leading, spacing: 10) {
+                    ForEach(sponsors) { s in
+                        HStack(spacing: 10) {
+                            Image(systemName: s.isAnonymous ? "eye.slash.fill" : "heart.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(s.isAnonymous ? Color.bText3 : Color.bRed)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(s.name).font(.bText(12, .semibold)).foregroundStyle(Color.bText).lineLimit(1)
+                                Text([s.via, s.date].filter { !$0.isEmpty && $0 != "—" }.joined(separator: " · "))
+                                    .font(.bText(10)).foregroundStyle(Color.bText3).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(Color.bOverlay(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                }
+            }
+        }
+        .card()
+    }
 }

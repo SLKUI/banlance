@@ -4,33 +4,63 @@ import BanlanceKit
 struct BatteryView: View {
     @EnvironmentObject var model: AppModel
 
+    private var specs: [PanelSpec] { Self.specs }
+
     var body: some View {
         ScrollPage {
             PageHeader(L("电池"), L("充电上限、健康度与充电策略")) {
                 HStack(spacing: 8) {
                     Pill(text: model.battery.isPluggedIn ? L("已接电源") : L("使用电池供电"), color: model.battery.isPluggedIn ? .bGreen : .bBlue, icon: "powerplug.fill")
                     Pill(text: model.helperOnline ? model.chargeReasonText : L("只读模式"), color: model.helperOnline ? .bOrange : .bText2, icon: "info.circle.fill")
+                    PanelLayoutMenu(page: "battery", specs: specs)
                 }
             }
-            HStack(alignment: .top, spacing: 18) {
-                VStack(spacing: 18) {
-                    HealthCard()
-                    HealthTipsCard()
-                }
-                .frame(width: 392)
-                ChargeStrategyCard()
-            }
-            HStack(alignment: .top, spacing: 18) {
-                CapabilityCard()
-                CalibrationCard().frame(width: 420)
-            }
-            HistoryCard()
-            HStack(alignment: .top, spacing: 18) {
-                PowerDetailCard()
-                ScheduleCard().frame(width: 430)
-            }
+            PanelBoard(page: "battery", specs: specs)
         }
     }
+
+    static let specs: [PanelSpec] = [
+        PanelSpec(id: "health", title: L("电池健康"), subtitle: L("MaxCapacity ÷ DesignCapacity"),
+                  icon: "heart.fill", tint: .bGreen, defaultSpan: 1, defaultVisible: true) {
+            AnyView(HealthCard())
+        },
+        PanelSpec(id: "strategy", title: L("充电策略"), subtitle: L("上限、临时充满、航行与过热保护"),
+                  icon: "bolt.fill", tint: .bOrange, defaultSpan: 2, defaultVisible: true) {
+            AnyView(ChargeStrategyCard())
+        },
+        PanelSpec(id: "tips", title: L("健康建议"), subtitle: L("基于本机实测读数给出的做法"),
+                  icon: "lightbulb.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: true) {
+            AnyView(HealthTipsCard())
+        },
+        PanelSpec(id: "capability", title: L("机型能力探测"), subtitle: L("逐项标明可用 / 受系统限制"),
+                  icon: "checklist", tint: .bBlue, defaultSpan: 1, defaultVisible: true) {
+            AnyView(CapabilityCard())
+        },
+        PanelSpec(id: "calibration", title: L("电池校准"), subtitle: L("满充 → 放空 → 再充满"),
+                  icon: "arrow.triangle.2.circlepath", tint: .bTeal, defaultSpan: 1, defaultVisible: true) {
+            AnyView(CalibrationCard())
+        },
+        PanelSpec(id: "history", title: L("健康历史"), subtitle: L("容量与健康度长期趋势"),
+                  icon: "chart.xyaxis.line", tint: .bGreen, defaultSpan: 2, defaultVisible: true) {
+            AnyView(HistoryCard())
+        },
+        PanelSpec(id: "power", title: L("电池明细"), subtitle: L("电压、电流、功率与剩余时间"),
+                  icon: "gauge.with.dots.needle.33percent", tint: .bBlue, defaultSpan: 1, defaultVisible: true) {
+            AnyView(PowerDetailCard())
+        },
+        PanelSpec(id: "schedule", title: L("定时任务"), subtitle: L("按时间段切换充电上限"),
+                  icon: "calendar.badge.clock", tint: .bPurple, defaultSpan: 1, defaultVisible: true) {
+            AnyView(ScheduleCard())
+        },
+        PanelSpec(id: "glance", title: L("电池状态一览"), subtitle: L("AppleSmartBattery 原始读数"),
+                  icon: "list.bullet.rectangle", tint: .bGreen, defaultSpan: 1, defaultVisible: false) {
+            AnyView(BatteryGlanceCard())
+        },
+        PanelSpec(id: "battTrace", title: L("电池温度趋势"), subtitle: L("最近 10 分钟的电池温度"),
+                  icon: "thermometer.variable", tint: .bOrange, defaultSpan: 1, defaultVisible: false) {
+            AnyView(BatteryTempTraceCard())
+        },
+    ]
 }
 
 // MARK: - 健康建议（把左列补齐，避免大块留白）

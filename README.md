@@ -84,6 +84,9 @@ open dist/Banlance.app
 - [构建、签名、分发与发布节奏](docs/BUILD.md)
 - [逐项验收报告（含证据与未验证项）](docs/VERIFICATION.md)
 - [更新日志](docs/RELEASE_NOTES.md)
+- [讨论区 Discussions（问答 / 想法 / 公告）](https://github.com/SLKUI/banlance/discussions)
+- [赞助者名单 SPONSORS.md](SPONSORS.md)
+- [讨论区 Discussions](https://github.com/SLKUI/banlance/discussions) · [参与贡献](CONTRIBUTING.md) · [赞助者名单](SPONSORS.md)
 
 ## 验证状态一览（摘要）
 
@@ -108,6 +111,61 @@ open dist/Banlance.app
 | Windows 版 | 仅源码与脚本，未编译、未验证 |
 
 完整逐项结果、实测数据与复现命令见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+
+## 支持这个项目 / Support this project
+
+### 中文
+
+❤️ **支持这个项目**
+
+本项目由作者在业余时间维护。
+
+目前进度：
+
+- 项目终于跑通了，消耗了 2300 多万 token，部分头发自愿撤离了阵地。😿
+- 吃掉了一桶泡面，还加了一根肠和一个卤蛋，奖励自己。🍜
+- 作者正因为期待大家的反馈，兴奋得睡不着觉。😝
+
+如果这个软件帮到了你，欢迎请我吃桶泡面，或者喝杯咖啡。
+毕竟 Bug 不会自己消失，但泡面可以。🤓
+
+- 🇨🇳 **微信 / 支付宝**（自愿，金额随意）：在 App 的 **关于 → 支持项目** 里点按钮弹出收款码
+- Star、Issue、PR 都欢迎，我会边吃泡面边看。
+
+### English
+
+❤️ **Support this project**
+
+Maintained in the developer's spare time.
+
+Current status:
+
+- The project finally runs. It burned through 23 million tokens, and a few strands of hair staged a voluntary retreat. 😿
+- Finished a bucket of instant noodles, plus a sausage and a braised egg, as a reward. 🍜
+- The developer is way too excited about everyone's feedback to sleep. 😝
+
+If this software helped you out, consider buying me a bucket of instant noodles — or a coffee.
+Bugs don't fix themselves, but instant noodles can. 🤓
+
+- 🌍 **Ko-fi:** coming soon
+- 💳 **PayPal:** coming soon
+
+No pressure. Stars, issues, and PRs are also welcome. I'll read them while eating my noodles.
+
+> 赞赏完全自愿，不影响任何功能。海外 Ko-fi / PayPal 入口上线前，国内微信、支付宝赞赏码已在 App 内可用。
+> Donations are entirely voluntary and unlock nothing. Until Ko-fi / PayPal go live, the WeChat / Alipay QR codes are available inside the app.
+
+## Sponsors / 赞助者
+
+只有**明确同意公开**的赞助者才会以指定昵称出现在这里，其余一律记为「匿名支持者」。
+Only sponsors who **explicitly agreed to be public** appear here with their chosen nickname; everyone else is listed as “Anonymous”.
+
+| 昵称 / Name | 渠道 / Via | 时间 / Date |
+|---|---|---|
+| 匿名支持者 / Anonymous | — | — |
+
+完整名单与上榜方式见 [SPONSORS.md](SPONSORS.md)。App 内「关于 → 感谢支持 / Thanks」读取同一份文件。
+Full list and how to get listed: [SPONSORS.md](SPONSORS.md). The app's “About → Thanks” reads this same file.
 
 ## 许可
 

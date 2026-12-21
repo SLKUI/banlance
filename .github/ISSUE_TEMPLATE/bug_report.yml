@@ -1,0 +1,75 @@
+name: 🐞 Bug 报告 / Bug report
+description: 能复现的错误、崩溃、读数异常或 SMC 写入失败 / Reproducible errors, crashes, wrong readings or SMC write failures
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提问、想法、晒配置请去 [Discussions](https://github.com/SLKUI/banlance/discussions)。
+        Questions and ideas belong in Discussions — this form is for bugs only.
+  - type: input
+    id: model
+    attributes:
+      label: 机型 / Mac model
+      description: 例如 MacBookPro16,1（可在 App 的「关于」页看到）/ e.g. MacBookPro16,1 (shown in About)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: macOS 版本 / macOS version
+      placeholder: 例如 26.7.3
+    validations:
+      required: true
+  - type: input
+    id: appver
+    attributes:
+      label: 衡 Banlance 版本 / App version
+      placeholder: 例如 1.0.0 (Build 1)
+    validations:
+      required: true
+  - type: dropdown
+    id: helper
+    attributes:
+      label: Helper 状态 / Helper state
+      options:
+        - 已安装并在线 / Installed and online
+        - 未安装（只读模式）/ Not installed (read-only)
+        - 已安装但显示离线 / Installed but offline
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: 1. … 2. … 3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 / Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 / Actual
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志与诊断 / Logs & diagnostics
+      description: |
+        `~/Library/Logs/Banlance/app.log` 尾部、`banlance-probe` 输出、或 App 内导出的报告。请去掉个人信息。
+        Tail of `~/Library/Logs/Banlance/app.log`, `banlance-probe` output, or the in-app report. Strip personal data.
+      render: shell
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认 / Checklist
+      options:
+        - label: 我没有同时运行其他会写 SMC 的风扇控制软件 / No other SMC-writing fan control app is running
+        - label: 我没有按建议关闭安全兜底（95°C 全速、退出恢复 Auto）/ Safety fallbacks are untouched

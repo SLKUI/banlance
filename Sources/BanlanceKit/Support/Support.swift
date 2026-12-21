@@ -129,12 +129,36 @@ public struct AuthorInfo: Codable, Equatable {
     public var githubURL: String = ""
     public var xhsURL: String = ""
     public var biliURL: String = ""
+    public var threadsURL: String = ""
+    public var redditURL: String = ""
     /// 三张二维码在本机应用目录中的文件名（收款 / 加好友 / 群聊）
     public var qrPay: String = ""
     public var qrWechat: String = ""
     public var qrGroup: String = ""
 
     public init() {}
+
+    /// 兼容旧版本 author.json（缺少新增字段时按空串处理，不丢已有资料）
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func str(_ k: CodingKeys) -> String { (try? c.decodeIfPresent(String.self, forKey: k)) ?? nil ?? "" }
+        name = str(.name)
+        contact = str(.contact)
+        thanksNote = str(.thanksNote)
+        hasQR = (try? c.decodeIfPresent(Bool.self, forKey: .hasQR)) ?? false ?? false
+        wechat = str(.wechat)
+        bioZh = str(.bioZh)
+        bioEn = str(.bioEn)
+        xURL = str(.xURL)
+        githubURL = str(.githubURL)
+        xhsURL = str(.xhsURL)
+        biliURL = str(.biliURL)
+        threadsURL = str(.threadsURL)
+        redditURL = str(.redditURL)
+        qrPay = str(.qrPay)
+        qrWechat = str(.qrWechat)
+        qrGroup = str(.qrGroup)
+    }
 
     public var isConfigured: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||

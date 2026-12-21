@@ -4,6 +4,8 @@ import BanlanceKit
 struct OverviewView: View {
     @EnvironmentObject var model: AppModel
 
+    private var specs: [PanelSpec] { Self.specs }
+
     var body: some View {
         ScrollPage {
             PageHeader(L("总览"), L("电池与散热一屏掌握")) {
@@ -12,19 +14,39 @@ struct OverviewView: View {
                          color: model.helperOnline ? .bGreen : .bOrange,
                          icon: model.helperOnline ? "dot.radiowaves.left.and.right" : "eye.fill")
                     Pill(text: L("每 ") + "\(String(format: "%.1f", model.settings.refreshInterval))" + L(" 秒刷新"), color: .bText2, icon: "arrow.triangle.2.circlepath")
+                    PanelLayoutMenu(page: "overview", specs: specs)
                 }
             }
-            HeroChargeCard()
-            HStack(alignment: .top, spacing: 18) {
-                PowerCard()
-                MetricsCard().frame(width: 316)
-            }
-            HStack(alignment: .top, spacing: 18) {
-                CoolingCard()
-                OverviewAppsCard().frame(width: 330)
-            }
+            PanelBoard(page: "overview", specs: specs)
         }
     }
+
+    static let specs: [PanelSpec] = [
+        PanelSpec(id: "hero", title: L("充电状态"), subtitle: L("实时电量、上限与临时充满"),
+                  icon: "bolt.circle.fill", tint: .bOrange, defaultSpan: 2, defaultVisible: true) {
+            AnyView(HeroChargeCard())
+        },
+        PanelSpec(id: "power", title: L("实时功率分流"), subtitle: L("适配器输入 = 电池充入 + 系统使用"),
+                  icon: "arrow.triangle.branch", tint: .bPurple, defaultSpan: 1, defaultVisible: true) {
+            AnyView(PowerCard())
+        },
+        PanelSpec(id: "metrics", title: L("关键指标"), subtitle: L("电池健康与温度"),
+                  icon: "gauge.with.dots.needle.50percent", tint: .bGreen, defaultSpan: 1, defaultVisible: true) {
+            AnyView(MetricsCard())
+        },
+        PanelSpec(id: "cooling", title: L("散热状态"), subtitle: L("温度与风扇实时读数"),
+                  icon: "fanblades.fill", tint: .bBlue, defaultSpan: 1, defaultVisible: true) {
+            AnyView(CoolingCard())
+        },
+        PanelSpec(id: "apps", title: L("耗电 App"), subtitle: L("按能耗排序")
+                  , icon: "chart.bar.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: true) {
+            AnyView(OverviewAppsCard())
+        },
+        PanelSpec(id: "tempGlance", title: L("温度速览"), subtitle: L("CPU/GPU/电池/最热键一屏看"),
+                  icon: "gauge.with.dots.needle.67percent", tint: .bTeal, defaultSpan: 1, defaultVisible: false) {
+            AnyView(TempGlanceCard())
+        },
+    ]
 }
 
 // MARK: - 充电主卡

@@ -4,6 +4,9 @@ import BanlanceKit
 struct CoolingView: View {
     @EnvironmentObject var model: AppModel
 
+    private var pageKey: String { model.hasFans ? "cooling" : "cooling-nofan" }
+    private var specs: [PanelSpec] { Self.specs(hasFans: model.hasFans) }
+
     var body: some View {
         ScrollPage {
             PageHeader(L("散热"), L("风扇曲线、温度传感器与预设")) {
@@ -11,29 +14,58 @@ struct CoolingView: View {
                     Pill(text: model.fanMode.title, color: model.fanMode == .auto ? .bText2 : .bBlue, icon: "fanblades.fill")
                     Pill(text: model.smcAvailable ? Lf("%d 个温度传感器", model.sensors.count) : L("SMC 未读到"), color: model.smcAvailable ? .bGreen : .bRed, icon: "thermometer.medium")
                     Pill(text: model.helperOnline ? L("2.5 秒循环执行") : L("只读模式"), color: model.helperOnline ? .bBlue : .bOrange, icon: "timer")
+                    PanelLayoutMenu(page: pageKey, specs: specs)
                 }
             }
-            if model.hasFans {
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(spacing: 18) {
-                        TemperatureCard()
-                        KeySensorsCard()
-                    }
-                    .frame(maxWidth: .infinity)
-                    FanStatusCard().frame(width: 408)
-                }
-                CurveCard()
-                SensorListCard()
-            } else {
-                // 无风扇 / 读不到风扇的机型（Mac mini、Mac Studio、部分虚拟机）：不显示风扇板块
-                VStack(spacing: 18) {
-                    TemperatureCard()
-                    NoFanCard()
-                    KeySensorsCard()
-                }
-                SensorListCard()
-            }
+            PanelBoard(page: pageKey, specs: specs)
         }
+    }
+
+    static func specs(hasFans: Bool) -> [PanelSpec] {
+        var out: [PanelSpec] = [
+            PanelSpec(id: "temp", title: L("核心温度"), subtitle: L("CPU/GPU/电池大字温度与走势"),
+                      icon: "thermometer.high", tint: .bAmber, defaultSpan: 1, defaultVisible: true) {
+                AnyView(TemperatureCard())
+            },
+            PanelSpec(id: "sensors", title: L("关键部件"), subtitle: L("CPU 近端、GPU 近端、电池、掌托"),
+                      icon: "square.stack.3d.up.fill", tint: .bTeal, defaultSpan: 2, defaultVisible: true) {
+                AnyView(KeySensorsCard())
+            },
+        ]
+        if hasFans {
+            out += [
+                PanelSpec(id: "fans", title: L("风扇状态"), subtitle: L("转速、单独钉速与模式"),
+                          icon: "fanblades.fill", tint: .bBlue, defaultSpan: 2, defaultVisible: true) {
+                    AnyView(FanStatusCard())
+                },
+                PanelSpec(id: "curve", title: L("风扇曲线"), subtitle: L("按温度传感器自动调速"),
+                          icon: "point.topleft.down.to.point.bottomright.curvepath", tint: .bPurple, defaultSpan: 2, defaultVisible: true) {
+                    AnyView(CurveCard())
+                },
+                PanelSpec(id: "fanTrace", title: L("风扇转速趋势"), subtitle: L("最近 10 分钟的转速曲线"),
+                          icon: "wind", tint: .bBlue, defaultSpan: 1, defaultVisible: false) {
+                    AnyView(FanTraceCard())
+                },
+            ]
+        } else {
+            out.append(
+                PanelSpec(id: "nofan", title: L("无风扇机型说明"), subtitle: L("被动散热机型只保留温度监控"),
+                          icon: "fanblades.slash", tint: .bText2, defaultSpan: 2, defaultVisible: true) {
+                    AnyView(NoFanCard())
+                }
+            )
+        }
+        out += [
+            PanelSpec(id: "sensorList", title: L("全部温度传感器"), subtitle: L("按温度排序，可展开查看全部键值"),
+                      icon: "list.bullet", tint: .bText2, defaultSpan: 2, defaultVisible: true) {
+                AnyView(SensorListCard())
+            },
+            PanelSpec(id: "matrix", title: L("温度传感器矩阵"), subtitle: L("全部温度键按温度上色"),
+                      icon: "square.grid.3x3.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: false) {
+                AnyView(SensorMatrixCard())
+            },
+        ]
+        return out
     }
 }
 
@@ -167,7 +199,7 @@ private struct KeySensorsCard: View {
             if rows.isEmpty {
                 EmptyHint(icon: "thermometer.slash", text: L("未读到温度传感器"))
             } else {
-                VStack(spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 26), GridItem(.flexible(), spacing: 26)], spacing: 10) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                         HStack(spacing: 12) {
                             Text(L(row.0)).font(.bText(12, .medium)).foregroundStyle(Color.bText2)

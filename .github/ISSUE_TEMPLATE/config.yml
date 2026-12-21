@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 提问 / 讨论 / Ask & discuss
+    url: https://github.com/SLKUI/banlance/discussions
+    about: 使用问题、想法、晒配置请去 Discussions，Issues 只收 Bug 和待办。/ Questions, ideas and setups go to Discussions. Issues are for bugs and tasks only.
+  - name: 📖 FAQ 与受系统限制说明 / FAQ
+    url: https://github.com/SLKUI/banlance/blob/main/docs/FAQ.md
+    about: 先看看常见问题，很多「功能不可用」是机型或 macOS 限制。/ Many “unavailable” features are model or macOS limitations.

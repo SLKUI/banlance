@@ -78,7 +78,18 @@ extension Font {
 struct CardBackground: ViewModifier {
     var padding: CGFloat = 20
     var glow: Color? = nil
+    @Environment(\.suppressCardChrome) private var suppressChrome
+
     func body(content: Content) -> some View {
+        if suppressChrome {
+            content.padding(padding)
+        } else {
+            chrome(content)
+        }
+    }
+
+    @ViewBuilder
+    private func chrome(_ content: Content) -> some View {
         content
             .padding(padding)
             .background(

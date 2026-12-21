@@ -1,0 +1,41 @@
+name: ✅ 待办 / Task
+description: 已确认要做的功能、改造或文档工作 / Confirmed features, refactors and doc work
+title: "[Task] "
+labels: ["task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个模板给维护者记录已确认的待办；未确认的想法请先发到 [Ideas](https://github.com/SLKUI/banlance/discussions/categories/ideas)。
+        For confirmed work only. Unconfirmed ideas go to Ideas first.
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标 / Goal
+      description: 一句话说明要达成什么 / One sentence on the outcome
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围 / Scope
+      description: 涉及页面、模块、SMC 键 / Pages, modules, SMC keys involved
+  - type: textarea
+    id: done
+    attributes:
+      label: 完成标准 / Definition of done
+      description: 如何算做完（含验证方式）/ What “done” means, including how it is verified
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 领域 / Area
+      options:
+        - 电池 / Battery
+        - 散热 / Cooling
+        - 菜单栏 / Menu bar
+        - 面板与布局 / Panels & layout
+        - Helper / SMC
+        - 文档与发布 / Docs & release
+        - 其他 / Other

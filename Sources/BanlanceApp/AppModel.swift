@@ -237,6 +237,10 @@ final class AppModel: ObservableObject {
     private func maybeRunSnapshot() {
         guard let idx = CommandLine.arguments.firstIndex(of: "--snapshot"), idx + 1 < CommandLine.arguments.count else { return }
         let path = CommandLine.arguments[idx + 1]
+        if let pi = CommandLine.arguments.firstIndex(of: "--page"), pi + 1 < CommandLine.arguments.count,
+           let p = AppPage(rawValue: CommandLine.arguments[pi + 1]) {
+            page = p
+        }
         let dir = (path as NSString).deletingLastPathComponent
         if !dir.isEmpty { try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true) }
         // 先读取几轮真实采样，让趋势图有可见数据
@@ -251,16 +255,47 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private static func findScrollView(in view: NSView) -> NSScrollView? {
+        if let s = view as? NSScrollView { return s }
+        for sub in view.subviews {
+            if let f = findScrollView(in: sub) { return f }
+        }
+        return nil
+    }
+
     private func captureMainWindow(to path: String) {
         guard let win = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil && $0.frame.width > 600 }),
               let view = win.contentView else {
             FileLogger.shared.log("snapshot 失败：未找到主窗口 → \(path)")
             return
         }
+        // 验收用：BANLANCE_SNAPSHOT_HEIGHT 可临时拉高窗口，拍下滚动区域的更多内容
+        if let hStr = ProcessInfo.processInfo.environment["BANLANCE_SNAPSHOT_HEIGHT"], let h = Double(hStr), h > 400 {
+            win.setContentSize(NSSize(width: win.contentLayoutRect.width, height: h))
+            win.layoutIfNeeded()
+        }
         view.layoutSubtreeIfNeeded()
         view.displayIfNeeded()
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
+        // 验收用：BANLANCE_SNAPSHOT_SCROLL=<pt> 时，额外把滚动视图滚到底再拍一张 -bottom.png
+        if let fracStr = ProcessInfo.processInfo.environment["BANLANCE_SNAPSHOT_SCROLL"],
+           let sv = Self.findScrollView(in: view) {
+            sv.layoutSubtreeIfNeeded()
+            let frac = min(1, max(0, Double(fracStr) ?? 1))
+            let maxY = max(0, sv.documentView!.bounds.height - sv.contentView.bounds.height)
+            sv.contentView.scroll(to: NSPoint(x: 0, y: maxY * CGFloat(frac)))
+            sv.reflectScrolledClipView(sv.contentView)
+            view.layoutSubtreeIfNeeded()
+            view.displayIfNeeded()
+            if let rep2 = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep2)
+                let bottom = (path as NSString).deletingPathExtension + "-scroll.png"
+                if let d2 = rep2.representation(using: .png, properties: [:]) {
+                    try? d2.write(to: URL(fileURLWithPath: bottom), options: .atomic)
+                }
+            }
+        }
         if let data = rep.representation(using: .png, properties: [:]) {
             do {
                 try data.write(to: URL(fileURLWithPath: path), options: .atomic)
@@ -816,6 +851,8 @@ I spent years as a sales manager leading teams; now I build my own products with
         a.githubURL = "https://github.com/SLKUI"
         a.xhsURL = "https://xhslink.com/o/AYgjFNm3k1Y"
         a.biliURL = "https://b23.tv/QfgzN8H"
+        a.threadsURL = "https://www.threads.com/@badger.856855?invite=0"
+        a.redditURL = "https://www.reddit.com/u/yuan_01/s/6iwhrfQhZm"
         a.thanksNote = L10n.isEnglish
             ? "This app is free and never nags. If it saved your battery from swelling and your ears from fan noise, you're welcome to buy me a coffee — exactly one cup, no upsell. I'll spend it on fixing bugs. Genuinely."
             : "这软件不要钱，也不弹窗。要是它真帮你躲过了鼓包、少听了点风扇噪音，欢迎请我喝杯咖啡：不多不少，刚好一杯的量。喝完我继续改 bug（真的）。"
