@@ -135,7 +135,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             CardTitle(L("开机启动"), subtitle: L("登录后在后台启动衡 Banlance 并驻留菜单栏"), icon: "power.circle.fill", tint: .bGreen)
             settingToggle(title: L("登录后自动打开"),
-                          desc: L("写入 ~/Library/LaunchAgents/com.banlance.app.plist（当前分发为 ad-hoc 签名，LaunchAgent 方式最稳定）"),
+                          desc: L("写入 ~/Library/LaunchAgents/com.banlance.app.plist，登录后自动打开，不驻留后台进程"),
                           isOn: model.settings.launchAtLogin) { on in
                 model.setLaunchAtLogin(on)
             }

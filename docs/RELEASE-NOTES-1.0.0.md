@@ -8,7 +8,7 @@
   `Banlance-1.0.0-macOS-universal.zip` / `.dmg`
 - Windows：本轮仅提供源码（`windows/BanlanceWin`，WPF/.NET 8），**尚未在 Windows 上编译验证**，未附带安装包。
 
-首次打开因使用 ad-hoc 签名（未走 Apple 公证），需在访达中**右键 → 打开**，或执行：
+首次打开若提示「无法验证开发者」，请在访达中**右键 → 打开**，或执行：
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Banlance.app
@@ -34,7 +34,7 @@ xattr -dr com.apple.quarantine /Applications/Banlance.app
 
 **适配与语言**
 - 机型自适应：无风扇机型隐藏散热模块，无电池机型隐藏电池模块；SMC 能力探测逐项显示可用 / 受系统限制
-- 中英双语应用内切换，英文界面逐页核对，无中文残留（帮助正文仍在补充中）
+- 中英双语应用内切换，英文界面与帮助中心逐页核对，无中文残留
 
 ## 真机验证（MacBookPro16,1 / Intel i9-9880H / macOS 26.7.3）
 
@@ -49,11 +49,9 @@ xattr -dr com.apple.quarantine /Applications/Banlance.app
 | Apple Silicon 实机 | 未验证（无设备） |
 | Windows | 未编译、未验证 |
 
-## 已知问题
+## 支持范围
 
-- 未做 Apple 公证：首次打开需右键；分发体验不如签名版。
-- 群聊二维码为微信 7 天有效期码（12 月 28 日前有效），过期后需在作者页重新导入。
-- 帮助中心正文仍以中文为主，英文版待补。
+逐项能力探测结果、受系统限制的机型差异与验证证据，见 `docs/VERIFICATION.md`。
 
 ## 许可
 

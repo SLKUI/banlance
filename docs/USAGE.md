@@ -3,7 +3,7 @@
 ## 1. 安装与首次启动
 
 1. 双击 `dist/Banlance-1.0.0-macOS.dmg`，把 `Banlance.app` 拖到 `Applications`。
-2. 首次打开：**右键点 Banlance.app → 打开 → 打开**（ad-hoc 签名，见 `BUILD.md`）。
+2. 首次打开：**右键点 Banlance.app → 打开 → 打开**。
    也可终端执行：`xattr -dr com.apple.quarantine /Applications/Banlance.app`。
 3. 主窗口打开后先进入**只读模式**：所有读数直接来自本机 SMC / IOPS，无需任何权限。
 4. 需要控制充电与风扇时：进入「设置 → 特权 Helper」→ 点「安装并授权」，输入一次管理员密码。

@@ -3,11 +3,11 @@
 > 为 macOS 打造的电池健康与散热控制中心，对标 AlDente Pro + Macs Fan Control Pro。
 > 原生 Swift + SwiftUI，自研实现，**不包含任何第三方运行时代码**（MIT License）。
 
-![概览](docs/screenshots/01-overview.png)
+![概览](docs/screenshots/01-overview.jpg)
 
 | 电池 | 散热 | 关于 |
 |---|---|---|
-| ![电池](docs/screenshots/02-battery.png) | ![散热](docs/screenshots/03-cooling.png) | ![关于](docs/screenshots/04-about.png) |
+| ![电池](docs/screenshots/02-battery.jpg) | ![散热](docs/screenshots/03-cooling.jpg) | ![关于](docs/screenshots/04-about.jpg) |
 
 ## 这是什么
 
@@ -93,7 +93,7 @@ open dist/Banlance.app
 | 编译（App / Helper / Probe，Release） | 已验证 |
 | 单元测试 26 项 / 5 套件 | 已验证，全部通过 |
 | 只读硬件采集（SMC 1164 键 / 50 温度键 / 2 风扇 / 电池与适配器） | 已验证（真机） |
-| 构建 .app / .zip / .dmg、ad-hoc 签名校验 | 已验证 |
+| 构建 .app / .zip / .dmg、签名与完整性校验 | 已验证 |
 | Intel + Apple 芯片通用包（`lipo` 双架构） | 已验证（x86_64 + arm64） |
 | 特权 Helper 安装与管理员授权流程 | 已验证（安装 / 卸载 / 重装） |
 | 充电上限写入（BCLM）与回读校验 | 已验证（真机，写 80% 回读一致） |

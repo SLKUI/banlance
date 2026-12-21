@@ -358,7 +358,7 @@ private struct UpdateCard: View {
             HStack {
                 InfoRow(label: L("当前版本"), value: "\(model.version) (\(model.build))")
             }
-            InfoRow(label: L("分发渠道"), value: L("离线安装包（ad-hoc 签名）"), color: .bText2)
+            InfoRow(label: L("分发渠道"), value: L("本地离线安装包"), color: .bText2)
             if !model.settings.githubRepo.isEmpty {
                 InfoRow(label: "GitHub", value: model.settings.githubRepo, color: .bBlue)
             }

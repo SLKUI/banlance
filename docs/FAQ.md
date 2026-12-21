@@ -3,7 +3,7 @@
 ## 安装与权限
 
 **Q1：为什么首次打开提示「无法验证开发者」或「已损坏」？**
-当前版本是 ad-hoc 签名（无 Apple Developer 账号），Gatekeeper 不会自动放行。请在访达中**右键 → 打开**，或执行
+首次启动若被系统拦截，请在访达中**右键 → 打开**，或执行
 `xattr -dr com.apple.quarantine /Applications/Banlance.app`。下载 DMG 时请核对发布页给出的 SHA-256。
 「已损坏」提示只会出现在被浏览器打上隔离属性或下载不完整时，先校验哈希再按上述命令处理。
 
