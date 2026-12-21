@@ -73,7 +73,7 @@ public struct AppSettings: Codable, Equatable {
     /// 是否同意匿名兼容性数据收集（默认未决定，首次启动时明确询问）
     public var dataConsent: DataConsent = .undecided
     /// 兼容性数据上报目标：用户自己的 GitHub 仓库（owner/repo）与 fine-grained token（仅存本机）
-    public var githubRepo: String = ""
+    public var githubRepo: String = "SLKUI/banlance"
     public var githubToken: String = ""
     public var githubBranch: String = "main"
 
@@ -91,7 +91,7 @@ public struct AppSettings: Codable, Equatable {
         language = try c.decodeIfPresent(String.self, forKey: .language) ?? "system"
         appearance = try c.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .system
         dataConsent = try c.decodeIfPresent(DataConsent.self, forKey: .dataConsent) ?? .undecided
-        githubRepo = try c.decodeIfPresent(String.self, forKey: .githubRepo) ?? ""
+        githubRepo = try c.decodeIfPresent(String.self, forKey: .githubRepo) ?? "SLKUI/banlance"
         githubToken = try c.decodeIfPresent(String.self, forKey: .githubToken) ?? ""
         githubBranch = try c.decodeIfPresent(String.self, forKey: .githubBranch) ?? "main"
     }
