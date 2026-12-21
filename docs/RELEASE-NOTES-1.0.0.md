@@ -56,3 +56,7 @@ xattr -dr com.apple.quarantine /Applications/Banlance.app
 ## 许可
 
 MIT。参考来源与许可声明见 `THIRD_PARTY_NOTICES.md`。
+
+## 与同类工具对照
+
+和 AlDente Pro、Macs Fan Control Pro 的功能维度对照见 [docs/COMPARISON.md](https://github.com/SLKUI/banlance/blob/main/docs/COMPARISON.md)。只做客观功能比较，不评价优劣。

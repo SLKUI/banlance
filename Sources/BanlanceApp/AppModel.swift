@@ -825,7 +825,7 @@ I spent years as a sales manager leading teams; now I build my own products with
 
     /// 把 App 内置的三张二维码复制到用户目录并写回 author.json（已存在则不覆盖）
     func seedBundledQRsIfNeeded() {
-        let kinds = [("pay", "pay.png"), ("wechat", "wechat.png"), ("group", "group.png")]
+        let kinds = [("pay", "pay.png"), ("wechat", "wechat.png"), ("group", "group.png"), ("alipay", "alipay.png")]
         var changed = false
         for (kind, file) in kinds {
             let dst = AppPaths.authorQRDir.appendingPathComponent("\(kind).png")
@@ -838,6 +838,7 @@ I spent years as a sales manager leading teams; now I build my own products with
             switch kind {
             case "pay": if author.qrPay.isEmpty { author.qrPay = file; changed = true }
             case "wechat": if author.qrWechat.isEmpty { author.qrWechat = file; changed = true }
+            case "alipay": break
             default: if author.qrGroup.isEmpty { author.qrGroup = file; changed = true }
             }
         }
@@ -882,6 +883,7 @@ I spent years as a sales manager leading teams; now I build my own products with
         switch kind {
         case "pay": name = author.qrPay
         case "wechat": name = author.qrWechat
+        case "alipay": name = "alipay.png"
         default: name = author.qrGroup
         }
         if !name.isEmpty, let img = NSImage(contentsOf: AppPaths.authorQRDir.appendingPathComponent(name)) { return img }

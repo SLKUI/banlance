@@ -77,6 +77,7 @@ open dist/Banlance.app
 - [使用说明与功能清单](docs/USAGE.md)
 - [卸载与恢复默认](docs/UNINSTALL.md)
 - [FAQ 与受系统限制说明](docs/FAQ.md)
+- [功能对照：衡 vs AlDente Pro vs Macs Fan Control Pro](docs/COMPARISON.md)
 - [机型支持矩阵](docs/SUPPORT_MATRIX.md)
 - [选型调研与许可证结论](docs/RESEARCH.md)
 - [设计与安全模型](docs/DESIGN.md)

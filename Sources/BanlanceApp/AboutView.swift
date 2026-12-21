@@ -106,33 +106,21 @@ struct AboutView: View {
 
 // MARK: - 作者信息（软件内自管理）
 
+/// 赞赏与作者渠道（只读常量，用户不可修改）
+enum AuthorChannels {
+    /// 上线前填入 Ko-fi 主页地址，例如 https://ko-fi.com/yuanliu
+    static let kofiURL = ""
+}
+
 private struct AuthorCard: View {
     @EnvironmentObject var model: AppModel
-    @State private var editing = false
-    @State private var draftName = ""
-    @State private var draftContact = ""
-    @State private var draftNote = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            CardTitle(L("联系作者"), subtitle: L("作者名、联系方式、赞赏说明与赞赏码均可在本机编辑，软件不内置任何个人信息"),
-                      icon: "person.crop.circle.fill", tint: .bOrange) {
-                Button(editing ? L("收起") : (model.author.isConfigured ? L("编辑") : L("填写作者信息"))) {
-                    if !editing {
-                        draftName = model.author.name
-                        draftContact = model.author.contact
-                        draftNote = model.author.thanksNote
-                    }
-                    withAnimation(.snappy(duration: 0.25)) { editing.toggle() }
-                }
-                .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: !editing, compact: true))
-            }
-
-            if editing {
-                editor
-            } else {
-                display
-            }
+            CardTitle(L("作者与赞赏"),
+                      subtitle: L("作者资料为内置只读信息，不可编辑"),
+                      icon: "person.crop.circle.fill", tint: .bOrange)
+            display
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .card()
@@ -140,12 +128,18 @@ private struct AuthorCard: View {
 
     private var display: some View {
         VStack(alignment: .leading, spacing: 16) {
-            // 头像 + 昵称 + 微信
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
-                    Circle().fill(LinearGradient(colors: [.bOrange, .bPurple], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 52, height: 52)
-                    Text(String(model.author.name.prefix(1))).font(.bText(22, .bold)).foregroundStyle(.white)
+                    if let img = bundledAvatar {
+                        Image(nsImage: img).resizable().interpolation(.high).scaledToFill()
+                            .frame(width: 56, height: 56)
+                            .clipShape(Circle())
+                            .overlay(Circle().strokeBorder(Color.bOverlay(0.14), lineWidth: 1))
+                    } else {
+                        Circle().fill(LinearGradient(colors: [.bOrange, .bPurple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 52, height: 52)
+                        Text(String(model.author.name.prefix(1))).font(.bText(22, .bold)).foregroundStyle(.white)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(model.author.name).font(.bText(20, .bold)).foregroundStyle(Color.bText)
@@ -157,14 +151,12 @@ private struct AuthorCard: View {
                 }
             }
 
-            // 双语简介
             Text(model.authorBio)
                 .font(.bText(12.5))
                 .foregroundStyle(Color.bText2)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
 
-            // 关注平台
             HStack(spacing: 9) {
                 ForEach(authorLinks, id: \.self) { link in
                     Button { NSWorkspace.shared.open(link) } label: {
@@ -179,7 +171,6 @@ private struct AuthorCard: View {
             }
             .opacity(authorLinks.isEmpty ? 0 : 1)
 
-            // 赞赏说明
             if !model.author.thanksNote.isEmpty {
                 HStack(alignment: .top, spacing: 9) {
                     Image(systemName: "cup.and.saucer.fill").font(.system(size: 12)).foregroundStyle(Color.bAmber)
@@ -192,16 +183,62 @@ private struct AuthorCard: View {
                 .background(Color.bOverlay(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
 
-            // 三张二维码：收款 / 加好友 / 交流群
+            sectionHeader(L("支持作者"), note: L("任选一个顺手的渠道即可"))
             HStack(alignment: .top, spacing: 14) {
-                qrTile(kind: "pay", title: L("扫码请我喝咖啡"), hint: L("收款码"))
-                qrTile(kind: "wechat", title: L("扫码加我微信"), hint: L("加好友码"))
-                qrTile(kind: "group", title: L("扫码进交流群"), hint: L("群聊码"))
+                kofiTile
+                qrTile(kind: "pay", title: L("微信赞赏"), hint: L("微信收款码"))
+                qrTile(kind: "alipay", title: L("支付宝赞赏"), hint: L("支付宝收款码"))
+                Spacer()
+            }
+
+            sectionHeader(L("找到我"), note: L("交流群、问题反馈都在这"))
+            HStack(alignment: .top, spacing: 14) {
+                qrTile(kind: "wechat", title: L("加我微信"), hint: L("个人二维码"))
+                qrTile(kind: "group", title: L("进交流群"), hint: L("群聊二维码"))
                 Spacer()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 2)
+    }
+
+    /// 内置作者头像（随 App 打包，只读）
+    private var bundledAvatar: NSImage? {
+        guard let url = Bundle.main.url(forResource: "author-avatar", withExtension: "png") else { return nil }
+        return NSImage(contentsOf: url)
+    }
+
+    private func sectionHeader(_ title: String, note: String) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(.bText(11.5, .semibold)).foregroundStyle(Color.bText3)
+            Text(note).font(.bText(10.5)).foregroundStyle(Color.bText3.opacity(0.8))
+            Spacer()
+        }
+        .padding(.top, 2)
+    }
+
+    /// Ko-fi：外链按钮，覆盖海外用户（Stripe / PayPal）
+    private var kofiTile: some View {
+        VStack(spacing: 7) {
+            if let url = URL(string: AuthorChannels.kofiURL), !AuthorChannels.kofiURL.isEmpty {
+                Button { NSWorkspace.shared.open(url) } label: {
+                    VStack(spacing: 7) {
+                        Text("Ko-fi").font(.bText(19, .bold)).foregroundStyle(.white)
+                        Text(L("点击前往")).font(.bText(10.5)).foregroundStyle(.white.opacity(0.85))
+                    }
+                    .frame(width: 120, height: 120)
+                    .background(LinearGradient(colors: [Color(red: 0.98, green: 0.35, blue: 0.42), Color(red: 0.95, green: 0.24, blue: 0.36)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .shadow(color: .black.opacity(0.32), radius: 8, y: 4)
+                }
+                .buttonStyle(.plain)
+            } else {
+                placeholderTile(icon: "cup.and.saucer.fill", text: L("即将开放"))
+            }
+            Text(L("请我喝杯咖啡")).font(.bText(10.5, .medium)).foregroundStyle(Color.bText2)
+            Text("Ko-fi").font(.bText(9.5)).foregroundStyle(Color.bText3)
+        }
+        .frame(width: 132)
     }
 
     private func qrTile(kind: String, title: String, hint: String) -> some View {
@@ -212,20 +249,8 @@ private struct AuthorCard: View {
                     .padding(6)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     .shadow(color: .black.opacity(0.32), radius: 8, y: 4)
-                    
             } else {
-                Button { model.importQRCode(kind: kind, title: title) } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: "qrcode").font(.system(size: 26, weight: .light)).foregroundStyle(Color.bText3)
-                        Text(L("点击导入")).font(.bText(10.5, .medium)).foregroundStyle(Color.bText3)
-                    }
-                    .frame(width: 120, height: 120)
-                    .background(Color.bOverlay(0.03), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                        .foregroundStyle(Color.bOverlay(0.12)))
-                }
-                .buttonStyle(.plain)
+                placeholderTile(icon: "qrcode", text: L("待补充"))
             }
             Text(title).font(.bText(10.5, .medium)).foregroundStyle(Color.bText2)
             Text(hint).font(.bText(9.5)).foregroundStyle(Color.bText3)
@@ -233,7 +258,18 @@ private struct AuthorCard: View {
         .frame(width: 132)
     }
 
-    /// 从联系方式里识别可点击的链接（GitHub / 网站 / mailto），用于「关注作者」
+    private func placeholderTile(icon: String, text: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 24, weight: .light)).foregroundStyle(Color.bText3)
+            Text(text).font(.bText(10.5, .medium)).foregroundStyle(Color.bText3)
+        }
+        .frame(width: 120, height: 120)
+        .background(Color.bOverlay(0.03), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+            .foregroundStyle(Color.bOverlay(0.12)))
+    }
+
     private var authorLinks: [URL] {
         let raw = [model.author.xURL, model.author.githubURL, model.author.xhsURL, model.author.biliURL]
         var out: [URL] = []
@@ -271,73 +307,6 @@ private struct AuthorCard: View {
         if host.contains("xhslink.com") || host.contains("xiaohongshu.com") { return "book.fill" }
         if host.contains("x.com") || host.contains("twitter.com") { return "xmark" }
         return "link"
-    }
-
-    private var editor: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            field(L("作者名"), text: $draftName, placeholder: L("例如：张三（留空则显示占位）"))
-            VStack(alignment: .leading, spacing: 5) {
-                Text(L("联系方式（每行一条：微信 / 邮箱 / GitHub / 网站）")).font(.bText(11, .medium)).foregroundStyle(Color.bText3)
-                TextEditor(text: $draftContact)
-                    .font(.bText(12.5)).foregroundStyle(Color.bText)
-                    .scrollContentBackground(.hidden)
-                    .padding(8)
-                    .frame(height: 86)
-                    .background(Color.bInset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.bOverlay(0.07), lineWidth: 1))
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                Text(L("赞赏说明")).font(.bText(11, .medium)).foregroundStyle(Color.bText3)
-                TextEditor(text: $draftNote)
-                    .font(.bText(12.5)).foregroundStyle(Color.bText)
-                    .scrollContentBackground(.hidden)
-                    .padding(8)
-                    .frame(height: 68)
-                    .background(Color.bInset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.bOverlay(0.07), lineWidth: 1))
-            }
-            HStack(spacing: 12) {
-                if let img = model.qrImage() {
-                    Image(nsImage: img).resizable().interpolation(.high).scaledToFit()
-                        .frame(width: 62, height: 62)
-                        .padding(4).background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Button(model.author.hasQR ? L("更换赞赏码图片") : L("导入赞赏码图片")) { model.importQRCode() }
-                            .buttonStyle(CapsuleButtonStyle(tint: .bTeal, filled: false, compact: true))
-                        if model.author.hasQR {
-                            Button(L("移除")) { model.removeQRCode() }
-                                .buttonStyle(CapsuleButtonStyle(tint: .bRed, filled: false, compact: true))
-                        }
-                    }
-                    Text(L("支持 PNG / JPG / HEIC，保存到本机应用数据目录。"))
-                        .font(.bText(10.5)).foregroundStyle(Color.bText3)
-                }
-            }
-            HStack {
-                Spacer()
-                Button(L("恢复为空白")) { model.resetAuthor(); draftName = ""; draftContact = ""; draftNote = "" }
-                    .buttonStyle(CapsuleButtonStyle(tint: .bText2, filled: false, compact: true))
-                Button(L("保存")) {
-                    model.saveAuthor(name: draftName, contact: draftContact, note: draftNote)
-                    withAnimation(.snappy(duration: 0.25)) { editing = false }
-                }
-                .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: true, compact: true))
-            }
-        }
-    }
-
-    private func field(_ label: String, text: Binding<String>, placeholder: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label).font(.bText(11, .medium)).foregroundStyle(Color.bText3)
-            TextField(placeholder, text: text)
-                .textFieldStyle(.plain)
-                .font(.bText(12.5)).foregroundStyle(Color.bText)
-                .padding(.horizontal, 11).padding(.vertical, 9)
-                .background(Color.bInset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.bOverlay(0.07), lineWidth: 1))
-        }
     }
 }
 
