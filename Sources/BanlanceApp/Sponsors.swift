@@ -65,7 +65,7 @@ enum SponsorCopy {
             return [
                 "Maintained in the developer's spare time.",
                 "Current status:",
-                "• The project finally runs. It burned through 23 million tokens, and a few strands of hair staged a voluntary retreat. 😿",
+                "• The project finally runs. It burned through 63.78 million tokens, and a few strands of hair staged a voluntary retreat. 😿",
                 "• Finished a bucket of instant noodles, plus a sausage and a braised egg, as a reward. 🍜",
                 "• The developer is way too excited about everyone's feedback to sleep. 😝",
                 "If this software helped you out, consider buying me a bucket of instant noodles — or a coffee.",
@@ -75,7 +75,7 @@ enum SponsorCopy {
         return [
             "本项目由作者在业余时间维护。",
             "目前进度：",
-            "• 项目终于跑通了，消耗了 2300 多万 token，部分头发自愿撤离了阵地。😿",
+            "• 项目终于跑通了，消耗了 6378 万 token，部分头发自愿撤离了阵地。😿",
             "• 吃掉了一桶泡面，还加了一根肠和一个卤蛋，奖励自己。🍜",
             "• 作者正因为期待大家的反馈，兴奋得睡不着觉。😝",
             "如果这个软件帮到了你，欢迎请我吃桶泡面，或者喝杯咖啡。",

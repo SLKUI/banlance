@@ -15,7 +15,6 @@ struct CoolingView: View {
                     Pill(text: model.fanMode.title, color: model.fanMode == .auto ? .bText2 : .bBlue, icon: "fanblades.fill")
                     Pill(text: model.smcAvailable ? Lf("%d 个温度传感器", model.sensors.count) : L("SMC 未读到"), color: model.smcAvailable ? .bGreen : .bRed, icon: "thermometer.medium")
                     Pill(text: model.helperOnline ? L("2.5 秒循环执行") : L("只读模式"), color: model.helperOnline ? .bBlue : .bOrange, icon: "timer")
-                    PanelLayoutMenu(page: pageKey, specs: specs)
                 }
             }
             PanelBoard(page: pageKey, specs: specs)
@@ -260,6 +259,8 @@ private struct FanStatusCard: View {
     @EnvironmentObject var model: AppModel
     /// 每把风扇的手动转速草稿（拖动后点「固定」才下发，避免滑块每动一下就写 SMC）
     @State private var drafts: [Int: Double] = [:]
+    /// 已点「固定」、等待 Helper 确认的风扇（期间按钮显示为已固定，避免「点了没反应」）
+    @State private var pendingFix: Set<Int> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -337,6 +338,7 @@ private struct FanStatusCard: View {
         let mn = fan.minRPM ?? 1500
         let mx = fan.maxRPM ?? 5500
         let manual = model.fanOverride(for: idx)
+        let fixed = manual != nil || pendingFix.contains(idx)
         let cur = drafts[idx] ?? manual ?? fan.actualRPM ?? mn
         HStack(spacing: 9) {
             Text(L(fan.name)).font(.bText(11.5, .medium)).foregroundStyle(Color.bText2).frame(width: 62, alignment: .leading).lineLimit(1)
@@ -344,20 +346,28 @@ private struct FanStatusCard: View {
                 .controlSize(.mini)
                 .disabled(!model.fanControlAvailable)
             Text("\(Int(cur))").font(.bNum(11, .semibold))
-                .foregroundStyle(manual != nil ? Color.bOrange : Color.bText3)
+                .foregroundStyle(fixed ? Color.bOrange : Color.bText3)
                 .frame(width: 42, alignment: .trailing).monospacedDigit()
-            Button(manual != nil ? L("固定中") : L("固定")) {
-                model.setFanTarget(index: idx, rpm: Int(cur))
-                drafts[idx] = nil
+            Button(fixed ? L("固定中") : L("固定")) {
+                let rpm = Int(cur)
+                drafts[idx] = cur
+                pendingFix.insert(idx)
+                model.setFanTarget(index: idx, rpm: rpm) { _ in
+                    Task { @MainActor in
+                        pendingFix.remove(idx)
+                        drafts[idx] = nil   // 成功：以 Helper 回传的固定值为准；失败：回到实时转速
+                    }
+                }
             }
-            .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: manual != nil, compact: true))
+            .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: fixed, compact: true))
             .disabled(!model.fanControlAvailable)
             Button(L("跟随曲线")) {
-                model.setFanTarget(index: idx, rpm: 0)
                 drafts[idx] = nil
+                pendingFix.remove(idx)
+                model.setFanTarget(index: idx, rpm: 0)
             }
             .buttonStyle(CapsuleButtonStyle(tint: .bText2, filled: false, compact: true))
-            .disabled(!model.fanControlAvailable || manual == nil)
+            .disabled(!model.fanControlAvailable || !fixed)
         }
     }
 

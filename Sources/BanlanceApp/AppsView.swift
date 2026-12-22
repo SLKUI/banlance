@@ -61,7 +61,7 @@ struct AppsView: View {
                              showPID: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             CardTitle(title, subtitle: subtitle, icon: icon, tint: tint) {
-                Pill(text: expanded.wrappedValue ? L("全部 \(rows.count)") : L("Top 10"), color: tint)
+                Pill(text: expanded.wrappedValue ? Lf("全部 %d", rows.count) : L("Top 10"), color: tint)
             }
             if rows.isEmpty {
                 EmptyHint(icon: "chart.bar", text: empty)
@@ -105,19 +105,25 @@ struct AppsView: View {
 
     // MARK: 概览
 
+    private func compactStat(_ label: String, _ value: String, _ color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(Lt(label)).font(.bText(12)).foregroundStyle(Color.bText2).lineLimit(1).fixedSize()
+            Text(Lt(value)).font(.bNum(13, .semibold)).foregroundStyle(color).monospacedDigit()
+                .lineLimit(1).fixedSize()
+        }
+    }
+
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             CardTitle(L("当前功率与采样概况"), subtitle: L("与榜单同一时间段"), icon: "bolt.fill", tint: .bGreen)
-            HStack(alignment: .top, spacing: 26) {
-                HStack(alignment: .top, spacing: 26) {
-                    InfoRow(label: L("适配器输入"), value: model.battery.power.available ? String(format: "%.1f W", model.battery.power.adapterIn) : L("未读到"), color: .bBlue)
-                    InfoRow(label: L("系统使用"), value: model.battery.power.available ? String(format: "%.1f W", model.battery.power.system) : L("未读到"), color: .bPurple)
-                    InfoRow(label: L("电池功率"), value: model.battery.power.available ? String(format: "%+.1f W", model.battery.power.battery) : L("未读到"), color: .bGreen)
-                }
-                HStack(alignment: .top, spacing: 26) {
-                    InfoRow(label: L("App 合计 CPU"), value: String(format: "%.1f%%", totalCPU), color: .bBlue)
-                    InfoRow(label: L("进程数"), value: "\(model.powerProcesses.count)", color: .bText)
-                    Spacer(minLength: 0)
+            // 紧凑的「标签 + 数值」：数值不换行，空间不足时整行横向滚动而不是挤成两行
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .firstTextBaseline, spacing: 22) {
+                    compactStat(L("适配器输入"), model.battery.power.available ? String(format: "%.1f W", model.battery.power.adapterIn) : L("未读到"), .bBlue)
+                    compactStat(L("系统使用"), model.battery.power.available ? String(format: "%.1f W", model.battery.power.system) : L("未读到"), .bPurple)
+                    compactStat(L("电池功率"), model.battery.power.available ? String(format: "%+.1f W", model.battery.power.battery) : L("未读到"), .bGreen)
+                    compactStat(L("App 合计 CPU"), String(format: "%.1f%%", totalCPU), .bBlue)
+                    compactStat(L("进程数"), "\(model.powerProcesses.count)", .bText)
                 }
             }
         }

@@ -96,6 +96,11 @@ final class AppModel: ObservableObject {
     @Published var helperOnline = false
     @Published var helperPresent = false
     @Published var helperBusy = false
+
+    /// 已安装的 Helper 版本落后于当前 App 版本时为 true，提示用户点「重新安装 / 更新」
+    var helperUpdateAvailable: Bool {
+        helperOnline && !caps.helperVersion.isEmpty && caps.helperVersion != BanlanceVersion.app
+    }
     /// 正在下发中的风扇模式：轮询回来时不要用它覆盖乐观 UI
     @Published var pendingFanMode: FanMode? = nil
     @Published var helperMessage: String? = nil
@@ -228,6 +233,14 @@ final class AppModel: ObservableObject {
         started = true
         AppPaths.ensureDirectories()
         settings = settingsStore.load()
+        // 验收用：BANLANCE_SNAPSHOT_LANG / BANLANCE_SNAPSHOT_APPEARANCE 只在截图模式下临时覆盖，不写回设置
+        let env = ProcessInfo.processInfo.environment
+        if env["BANLANCE_SNAPSHOT_SCROLL"] != nil || env["--snapshot"] != nil || CommandLine.arguments.contains("--snapshot") {
+            if let lang = env["BANLANCE_SNAPSHOT_LANG"], ["system", "zh-Hans", "en"].contains(lang) { settings.language = lang }
+            if let ap = env["BANLANCE_SNAPSHOT_APPEARANCE"] {
+                switch ap { case "light": settings.appearance = .light; case "dark": settings.appearance = .dark; default: settings.appearance = .system }
+            }
+        }
         L10n.apply(settings.language)
         refreshTelemetryState()
         author = authorStore.load()
@@ -516,16 +529,17 @@ final class AppModel: ObservableObject {
     }
 
     /// 单把风扇固定转速（0 = 恢复跟随曲线）。Macs Fan Control 式逐风扇控制。
-    func setFanTarget(index: Int, rpm: Int) {
+    func setFanTarget(index: Int, rpm: Int, completion: ((Bool) -> Void)? = nil) {
         var req = HelperRequest(command: "setFanTarget")
         req.fanIndex = index
         req.rpm = rpm
         guard helperOnline, let c = client else {
             showToast(L("特权 Helper 未连接，当前为只读模式。"), error: true)
+            completion?(false)
             return
         }
         req.token = c.token
-        _ = send(req, successToast: nil)
+        _ = send(req, successToast: nil) { resp in completion?(resp?.ok == true) }
     }
 
     /// 异步下发命令：网络与 SMC 写入都在后台线程，主线程只负责应用结果，避免界面卡住。

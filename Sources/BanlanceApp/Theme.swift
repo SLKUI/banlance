@@ -43,7 +43,15 @@ extension Color {
     static let bStrokeStrong = bOverlay(0.12)
     static let bText = adaptive(light: 0x1A1C23, dark: 0xF3F4F8)
     static let bText2 = adaptive(light: 0x545969, dark: 0xA2A5B4)
-    static let bText3 = adaptive(light: 0x7B8193, dark: 0x6B6E80)
+    static let bText3 = adaptive(light: 0x6B7182, dark: 0x8C90A3)
+    // 功率分流图：半透明玻璃块（深色模式下呈现深灰玻璃，浅色模式下为浅灰白玻璃）
+    static let bFlowBoard = adaptive(light: 0xFFFFFF, dark: 0x2A2A33, lightAlpha: 0.45, darkAlpha: 0.40)
+    static let bFlowBandTop = adaptive(light: 0xFFFFFF, dark: 0x5A5A66, lightAlpha: 0.70, darkAlpha: 0.45)
+    static let bFlowBandBottom = adaptive(light: 0xD9DDE8, dark: 0x2E2E38, lightAlpha: 0.55, darkAlpha: 0.50)
+    static let bFlowBand = adaptive(light: 0xE6E9F2, dark: 0x3A3A46, lightAlpha: 0.60, darkAlpha: 0.50)
+    static let bFlowEdge = adaptive(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.22)
+    static let bFlowEdgeTop = adaptive(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 1.0, darkAlpha: 0.35)
+    static let bFlowEdgeBottom = adaptive(light: 0x000000, dark: 0x000000, lightAlpha: 0.08, darkAlpha: 0.30)
     static let bOrange = adaptive(light: 0xC26A00, dark: 0xFF9F0A)
     static let bGreen = adaptive(light: 0x1B8A3E, dark: 0x32D74B)
     static let bBlue = adaptive(light: 0x2563D9, dark: 0x4DA3FF)
@@ -58,6 +66,7 @@ extension Color {
     static let bToastBg = adaptive(light: 0xFFFFFF, dark: 0x101016, lightAlpha: 0.92, darkAlpha: 0.82)
     static let bTrack = adaptive(light: 0x000000, dark: 0x000000, lightAlpha: 0.10, darkAlpha: 0.35)
     static let bSwitchKnob = adaptive(light: 0xFFFFFF, dark: 0xFFFFFF)
+    static let bSegmentSel = adaptive(light: 0xFFFFFF, dark: 0x474752)
     static let bCurveNode = adaptive(light: 0xFFFFFF, dark: 0xF4F5FA)
     static let bCurveGrid = bOverlay(0.055)
     static let bCurveGridStrong = bOverlay(0.14)
@@ -305,7 +314,7 @@ struct CapsuleButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(filled ? Color.clear : tint.opacity(0.35), lineWidth: 1)
             )
-            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.35)
+            .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.55)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -330,50 +339,54 @@ struct IconButtonStyle: ButtonStyle {
 struct BSegmented<T: Hashable>: View {
     let options: [(T, String, String?)]   // value, title, icon
     @Binding var selection: T
-    var tint: Color = .bOrange
+    var tint: Color = .bBlue
+    @Namespace private var ns
+
+    /// macOS 原生风格：三段等宽、选中段为凸起的中性面 + 主题色加粗文字，指示块在段间平滑滑动。
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(options)
-            grid(options)
+        HStack(spacing: 2) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, opt in segment(opt) }
         }
-        .padding(4)
-        .background(Color.bOverlay(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(3)
+        .background(Color.bOverlay(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.bOverlay(0.06), lineWidth: 1)
+        )
     }
 
-    private func button(_ opt: (T, String, String?)) -> some View {
+    private func segment(_ opt: (T, String, String?)) -> some View {
         let selected = opt.0 == selection
         return Button {
-            withAnimation(.snappy(duration: 0.22)) { selection = opt.0 }
+            withAnimation(.snappy(duration: 0.25)) { selection = opt.0 }
         } label: {
             HStack(spacing: 5) {
                 if let icon = opt.2 {
                     Image(systemName: icon).font(.system(size: 11, weight: .semibold))
                 }
-                Text(opt.1).font(.bText(12, .semibold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                Text(opt.1)
+                    .font(.bText(12, selected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(selected ? Color.bOnAccent : Color.bText2)
+            .foregroundStyle(selected ? tint : Color.bText2)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? tint : Color.clear)
-            )
+            .frame(height: 26)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.bSegmentSel)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Color.bOverlay(0.08), lineWidth: 1)
+                        )
+                        .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                        .matchedGeometryEffect(id: "seg", in: ns)
+                }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    private func row(_ options: [(T, String, String?)]) -> some View {
-        HStack(spacing: 4) {
-            ForEach(options, id: \.0) { opt in button(opt) }
-        }
-        .fixedSize(horizontal: true, vertical: false)
-    }
-
-    private func grid(_ options: [(T, String, String?)]) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)], spacing: 4) {
-            ForEach(options, id: \.0) { opt in button(opt) }
-        }
     }
 }
 

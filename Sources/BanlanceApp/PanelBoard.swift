@@ -274,253 +274,72 @@ extension EnvironmentValues {
     }
 }
 
-// MARK: - 自由画布
+// MARK: - 固定网格布局（整齐对齐，不可拖动 / 缩放）
 
 struct PanelBoard: View {
     let page: String
     let specs: [PanelSpec]
     var gap: CGFloat = 18
 
-    @ObservedObject private var store = PanelStore.shared
-    @State private var list: [PanelPlacement] = []
-    @State private var canvasWidth: CGFloat = 0
-    @State private var draggingID: String? = nil
-
     var body: some View {
-        GeometryReader { proxy in
-            let width = max(320, proxy.size.width)
-            let needed = list.map { CGFloat($0.y + $0.h) }.max() ?? 320
-            ZStack(alignment: .topLeading) {
-                ForEach(list, id: \.id) { p in
-                    if let spec = specs.first(where: { $0.id == p.id }) {
-                        FreePanel(page: page, spec: spec, placement: p,
-                                  canvasWidth: width,
-                                  canvasHeight: max(needed + gap, 420),
-                                  draggingID: $draggingID,
-                                  onSwap: { other in
-                                      withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
-                                          store.swap(page: page, a: p.id, b: other)
-                                      }
-                                  },
-                                  store: store)
-                            .frame(width: CGFloat(p.w), height: CGFloat(p.h))
-                            .zIndex(draggingID == p.id ? 20 : 0)
-                    }
-                }
-            }
-            .frame(width: width, height: max(needed + gap, 420), alignment: .topLeading)
-            .onAppear { refresh(width: width) }
-            .onChange(of: width) { w in refresh(width: w) }
-            .onReceive(store.$pages) { _ in
-                if canvasWidth > 0 {
-                    list = store.ensure(page: page, specs: specs, canvasWidth: canvasWidth)
-                }
-            }
-        }
-        .frame(height: canvasHeight)
-    }
-
-    private func refresh(width: CGFloat) {
-        canvasWidth = width
-        list = store.ensure(page: page, specs: specs, canvasWidth: width)
-    }
-
-    private var canvasHeight: CGFloat {
-        let needed = list.map { CGFloat($0.y + $0.h) }.max() ?? 320
-        return max(needed + gap, 420)
-    }
-}
-
-// MARK: - 单个自由面板
-
-private struct ContentHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-private struct FreePanel: View {
-    let page: String
-    let spec: PanelSpec
-    let placement: PanelPlacement
-    let canvasWidth: CGFloat
-    let canvasHeight: CGFloat
-    @Binding var draggingID: String?
-    let onSwap: (String) -> Void
-    @ObservedObject var store: PanelStore
-
-    @State private var hovered = false
-    @State private var dragOrigin: CGPoint? = nil
-    @State private var livePos: CGPoint = .zero
-    @State private var liveSize: CGSize? = nil
-    @State private var swapCandidate: String? = nil
-
-    private var pos: CGPoint {
-        if dragOrigin != nil { return livePos }
-        return CGPoint(x: placement.x, y: placement.y)
-    }
-
-    private var size: CGSize {
-        liveSize ?? CGSize(width: placement.w, height: placement.h)
-    }
-
-    private let minW: CGFloat = 300
-    private let minH: CGFloat = 150
-
-    var body: some View {
-        GeometryReader { g in
-            // 内容先按「设计宽度」排版，再等比缩放进卡片：任意尺寸都不会被裁切
-            let designW: CGFloat = spec.defaultSpan >= 2 ? 1160 : 660
-            let designH = max(140, spec.defaultHeight)
-            let scale = min(1, g.size.width / designW, g.size.height / designH)
-            ZStack(alignment: .top) {
-                spec.content()
-                    .environment(\.suppressCardChrome, true)
-                    // 内容在设计区内纵向撑满：卡片被拉高时不会在下方留出大块空白
-                    .frame(width: designW, height: designH, alignment: .top)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                // 仅标题行区域可拖动卡片，滑块 / 按钮照常操作
-                Color.clear
-                    .contentShape(Rectangle())
-                    .frame(height: 44)
-                    .gesture(dragGesture)
-            }
-                .scaleEffect(scale, anchor: .topLeading)
-                .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
-        }
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.thinMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.bCardTop.opacity(0.55))
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.bOverlay(hovered || dragOrigin != nil ? 0.20 : 0.08), lineWidth: 1)
-        )
-        .overlay(alignment: .bottomTrailing) { resizeHandle }
-        .shadow(color: .black.opacity(dragOrigin != nil ? 0.34 : 0.14),
-                radius: dragOrigin != nil ? 26 : 14, x: 0, y: dragOrigin != nil ? 14 : 6)
-        .scaleEffect(dragOrigin != nil ? 1.015 : 1)
-        .offset(x: pos.x, y: pos.y)
-        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: placement.x)
-        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: placement.y)
-        .animation(.easeOut(duration: 0.16), value: hovered)
-        .onHover { hovered = $0 }
-    }
-
-    // MARK: 整卡拖动（无任何按钮，拖哪都行）+ 拖到别的卡片上互换位置
-
-    private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .named("panelCanvas"))
-            .onChanged { v in
-                if dragOrigin == nil {
-                    dragOrigin = CGPoint(x: placement.x, y: placement.y)
-                    livePos = dragOrigin!
-                    draggingID = placement.id
-                }
-                let nx = min(max(0, dragOrigin!.x + v.translation.width), max(0, canvasWidth - size.width))
-                let ny = min(max(0, dragOrigin!.y + v.translation.height), max(0, canvasHeight - 40))
-                livePos = CGPoint(x: nx, y: ny)
-                swapCandidate = (store.pages[page]?.placements ?? [])
-                    .first(where: { $0.id != placement.id && $0.isPlaced
-                        && CGRect(x: $0.x, y: $0.y, width: $0.w, height: $0.h)
-                            .contains(CGPoint(x: nx + size.width / 2, y: ny + size.height / 2)) })?.id
-            }
-            .onEnded { _ in
-                if let target = swapCandidate {
-                    onSwap(target)
+        let visible = specs.filter { $0.defaultVisible }
+        let rows = Self.rows(for: visible)
+        VStack(alignment: .leading, spacing: gap) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                if row.count == 1 {
+                    let spec = row[0]
+                    PanelCard(spec: spec)
+                        .frame(maxWidth: .infinity)
                 } else {
-                    store.setFrame(page: page, id: placement.id,
-                                   x: livePos.x, y: livePos.y, w: size.width, h: size.height)
-                }
-                swapCandidate = nil
-                draggingID = nil
-                dragOrigin = nil
-            }
-    }
-
-    // MARK: 右下角缩放（拖拽即可，没有按钮）
-
-    private var resizeHandle: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(Color.bText3.opacity(hovered ? 0.55 : 0.22))
-                .frame(width: 10, height: 1.5)
-                .rotationEffect(.degrees(-45))
-                .offset(x: 3, y: 4)
-            RoundedRectangle(cornerRadius: 2)
-                .fill(Color.bText3.opacity(hovered ? 0.55 : 0.22))
-                .frame(width: 6, height: 1.5)
-                .rotationEffect(.degrees(-45))
-                .offset(x: 6, y: 7)
-        }
-        .frame(width: 24, height: 24)
-        .contentShape(Rectangle())
-        .help(L("拖动右下角可自由调整大小"))
-        .gesture(
-            DragGesture(minimumDistance: 1)
-                .onChanged { v in
-                    let base = liveSize ?? CGSize(width: placement.w, height: placement.h)
-                    let w = min(max(minW, base.width + v.translation.width), max(minW, canvasWidth - pos.x))
-                    let h = max(minH, base.height + v.translation.height)
-                    liveSize = CGSize(width: w, height: h)
-                }
-                .onEnded { _ in
-                    if let s = liveSize {
-                        store.setFrame(page: page, id: placement.id, x: pos.x, y: pos.y, w: s.width, h: s.height)
-                    }
-                    liveSize = nil
-                }
-        )
-    }
-}
-
-// MARK: - 页面右上角的布局菜单
-
-struct PanelLayoutMenu: View {
-    let page: String
-    let specs: [PanelSpec]
-
-    @ObservedObject private var store = PanelStore.shared
-
-    var body: some View {
-        Menu {
-            Section(L("按住卡片任意位置即可拖动换位，拖右下角可缩放；拖到另一张卡片上会互换位置")) {
-                if store.hidden(page: page, specs: specs).isEmpty {
-                    Text(L("已添加全部面板"))
-                } else {
-                    ForEach(store.hidden(page: page, specs: specs)) { s in
-                        Button {
-                            store.add(page: page, id: s.id)
-                        } label: {
-                            Label(L(s.title), systemImage: s.icon)
+                    HStack(alignment: .top, spacing: gap) {
+                        ForEach(row) { spec in
+                            PanelCard(spec: spec)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Divider()
-            Button(role: .destructive) {
-                store.reset(page: page, specs: specs, canvasWidth: 900)
-            } label: {
-                Label(L("恢复默认布局"), systemImage: "arrow.counterclockwise")
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "rectangle.3.group").font(.system(size: 11, weight: .semibold))
-                Text(L("面板")).font(.bText(12, .medium))
-            }
-            .foregroundStyle(Color.bText2)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Color.bOverlay(0.05), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.bOverlay(0.08), lineWidth: 1))
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+    }
+
+    /// 整行卡独占一行；半行卡两两成对，奇数时最后一张独占一行
+    static func rows(for specs: [PanelSpec]) -> [[PanelSpec]] {
+        var out: [[PanelSpec]] = []
+        var pending: PanelSpec? = nil
+        for s in specs {
+            if s.defaultSpan >= 2 {
+                if let p = pending { out.append([p]); pending = nil }
+                out.append([s])
+            } else if let p = pending {
+                out.append([p, s]); pending = nil
+            } else {
+                pending = s
+            }
+        }
+        if let p = pending { out.append([p]) }
+        return out
+    }
+}
+
+/// 单张卡片：实色底、固定圆角与阴影；内容按卡片自身宽度排版，不缩放
+private struct PanelCard: View {
+    let spec: PanelSpec
+
+    var body: some View {
+        spec.content()
+            .environment(\.suppressCardChrome, true)
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(LinearGradient(colors: [.bCardTop, .bCardBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.bOverlay(0.08), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.10), radius: 12, x: 0, y: 5)
     }
 }
 
@@ -578,7 +397,7 @@ struct FanTraceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             CardTitle(L("风扇转速趋势"), subtitle: L("左右风扇最近 10 分钟的实际转速"), icon: "wind", tint: .bBlue) {
-                Pill(text: L("\(model.liveSamples.count) 个采样"), color: .bBlue, icon: "waveform.path.ecg")
+                Pill(text: Lf("%d 个采样", model.liveSamples.count), color: .bBlue, icon: "waveform.path.ecg")
             }
             if f0.isEmpty && f1.isEmpty {
                 EmptyHint(icon: "fanblades.slash", text: L("采样中，稍等几秒"))

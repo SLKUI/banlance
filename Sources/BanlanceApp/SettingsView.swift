@@ -139,23 +139,41 @@ struct SettingsView: View {
                      color: model.helperOnline ? .bGreen : (model.helperPresent ? .bOrange : .bText2),
                      icon: model.helperOnline ? "checkmark" : "exclamationmark")
             }
+            .padding(.horizontal, 14)
             .padding(.vertical, 11)
 
             SettingsDivider()
             VStack(spacing: 8) {
-                InfoRow(label: L("Helper 版本"), value: model.helperOnline ? model.caps.helperVersion : L("未连接"))
-                InfoRow(label: L("安装路径"), value: "/Library/PrivilegedHelperTools/com.banlance.helper", color: .bText2)
+                InfoRow(label: L("Helper 版本"),
+                        value: model.helperOnline ? (model.helperUpdateAvailable ? "\(model.caps.helperVersion) → \(BanlanceVersion.app)" : model.caps.helperVersion) : L("未连接"),
+                        color: model.helperUpdateAvailable ? .bOrange : .bText)
+                InfoRow(label: L("安装路径"), value: "/Library/PrivilegedHelperTools/com.banlance.helper".replacingOccurrences(of: "/", with: "/\u{200B}"), color: .bText2)
                 InfoRow(label: L("充电控制方案"), value: model.helperOnline ? model.caps.chargeKind.rawValue : L("待探测"),
                         color: model.helperOnline && model.caps.chargeKind != .limited ? .bGreen : .bOrange)
                 InfoRow(label: L("风扇控制"), value: model.helperOnline ? (model.caps.fanControl ? L("可用") : L("只读")) : L("待探测"),
                         color: model.helperOnline && model.caps.fanControl ? .bGreen : .bOrange)
             }
+            .padding(.horizontal, 14)
             .padding(.vertical, 10)
+
+            if model.helperUpdateAvailable {
+                SettingsDivider()
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.bOrange)
+                    Text(Lf("Helper 有新版本（%@ → %@），更新后即可使用本版的充电与风扇控制。", model.caps.helperVersion as NSString, BanlanceVersion.app as NSString))
+                        .font(.bText(11.5)).foregroundStyle(Color.bText2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+            }
 
             if let msg = model.helperMessage {
                 SettingsDivider()
                 Text(msg).font(.bText(11.5)).foregroundStyle(Color.bText2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
                     .padding(.vertical, 10)
             }
 
@@ -175,6 +193,7 @@ struct SettingsView: View {
                 }
                 Spacer()
             }
+            .padding(.horizontal, 14)
             .padding(.vertical, 11)
         }
     }
@@ -198,6 +217,7 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
             }
+            .padding(.horizontal, 14)
             .padding(.vertical, 10)
         }
     }
@@ -247,6 +267,7 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                 }
+                .padding(.horizontal, 14)
                 .padding(.vertical, 8)
             }
         }

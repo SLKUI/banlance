@@ -212,7 +212,7 @@ struct MenuBarPanel: View {
             Divider().overlay(Color.bOverlay(0.10))
             VStack(alignment: .leading, spacing: 12) {
                 batterySection
-                miniPowerRow
+                powerSection
                 fanSectionCompact
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
@@ -220,7 +220,12 @@ struct MenuBarPanel: View {
             footer.padding(.horizontal, 14).padding(.vertical, 9)
         }
         .frame(width: 320)
-        .background(VisualEffectView(material: .popover, blending: .behindWindow).ignoresSafeArea())
+        // 实色底（不再用毛玻璃，保证文字清晰）
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(LinearGradient(colors: [.bCardTop, .bCardBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+        )
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.bOverlay(0.10), lineWidth: 1))
     }
 
     // MARK: 顶部（只有身份与温度单位，不再堆指标）
@@ -324,34 +329,15 @@ struct MenuBarPanel: View {
         .frame(height: 26)
     }
 
-    private var miniPowerRow: some View {
-        let p = model.battery.power
-        let battery = p.battery
-        let batteryLabel = abs(battery) < 0.1 ? L("电池待机") : (battery > 0 ? L("电池充入") : L("电池放出"))
-        return HStack(spacing: 6) {
-            miniMetric(icon: "powerplug.fill", title: L("适配器"),
-                       value: String(format: "%.1f W", p.adapterIn), tint: .bBlue)
-            Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(Color.bText3)
-            miniMetric(icon: "desktopcomputer", title: L("系统使用"),
-                       value: String(format: "%.1f W", p.system), tint: .bPurple)
-            Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(Color.bText3)
-            miniMetric(icon: "battery.50", title: batteryLabel,
-                       value: String(format: "%.1f W", abs(battery)), tint: .bOrange)
-        }
-    }
+    // MARK: 上半部分：实时功率分流（与总览页同款流带图，紧凑版）
 
-    private func miniMetric(icon: String, title: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
-                Image(systemName: icon).font(.system(size: 8.5, weight: .semibold)).foregroundStyle(tint)
-                Text(title).font(.bText(9)).foregroundStyle(Color.bText3).lineLimit(1)
-            }
-            Text(value).font(.bNum(12, .semibold)).monospacedDigit().foregroundStyle(Color.bText)
-                .lineLimit(1).minimumScaleFactor(0.8)
+    private var powerSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionTitle(icon: "bolt.fill", title: L("实时功率分流"),
+                         trailing: pluggedIn ? L("适配器供电") : L("电池供电"),
+                         tint: pluggedIn ? .bBlue : .bOrange)
+            PowerFlowView(power: model.battery.power, pluggedIn: pluggedIn, compact: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8).padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.bOverlay(0.04)))
     }
 
     // MARK: 下半部分：风扇（紧凑，一行模式切换）

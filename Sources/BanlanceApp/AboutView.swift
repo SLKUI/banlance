@@ -11,23 +11,23 @@ struct AboutView: View {
             brandCard
             HStack(alignment: .top, spacing: 18) {
                 AuthorCard()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 VStack(spacing: 18) {
                     UpdateCard()
                     RuntimeCard()
+                    SponsorsCard()
                 }
                 .frame(width: 360)
             }
+            .fixedSize(horizontal: false, vertical: true)
             helpCard
-            SponsorsCard()
             licenseCard
         }
     }
 
     private var brandCard: some View {
         HStack(spacing: 20) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable().interpolation(.high)
-                .frame(width: 92, height: 92)
+            BrandIcon(size: 92)
                 .shadow(color: .black.opacity(0.45), radius: 14, y: 8)
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -56,8 +56,6 @@ struct AboutView: View {
                         }
                     }
                     .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: false, compact: true))
-                    Text(L("以独立小窗展示头像、版本与赞助入口"))
-                        .font(.bText(10.5)).foregroundStyle(Color.bText3)
                 }
             }
             Spacer()
@@ -79,13 +77,13 @@ struct AboutView: View {
 
     private var licenseCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(L("开源许可与致敬"), subtitle: L("本项目为自研实现，未复制任何对标软件的源码、图标、文案或商标"), icon: "doc.text.fill", tint: .bText2) {
+            CardTitle(L("开源许可与致敬"), icon: "doc.text.fill", tint: .bText2) {
                 Button(L("查看第三方声明")) {
                     openTextFile(named: "THIRD_PARTY_NOTICES")
                 }
                 .buttonStyle(CapsuleButtonStyle(tint: .bText2, filled: false, compact: true))
             }
-            Text(L("衡 Banlance 以 MIT 许可证发布。以下开源项目仅用于核对硬件键语义、系统版本差异与交互事实，完整许可见 THIRD_PARTY_NOTICES.md："))
+            Text(L("衡 Banlance 以 MIT 许可证发布，致谢以下开源项目（完整许可见 THIRD_PARTY_NOTICES.md）："))
                 .font(.bText(11.5)).foregroundStyle(Color.bText3).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 6) {
                 ForEach(LicenseInfo.entries) { e in
@@ -142,9 +140,7 @@ private struct AuthorCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            CardTitle(L("作者与赞赏"),
-                      subtitle: L("作者资料为内置只读信息，不可编辑"),
-                      icon: "person.crop.circle.fill", tint: .bOrange)
+            CardTitle(L("作者与赞赏"), icon: "person.crop.circle.fill", tint: .bOrange)
             display
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -203,18 +199,6 @@ private struct AuthorCard: View {
                 }
             }
 
-            if !model.author.thanksNote.isEmpty {
-                HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "cup.and.saucer.fill").font(.system(size: 12)).foregroundStyle(Color.bAmber)
-                    Text(L10n.isEnglish ? model.author.thanksNote : SponsorCopy.thanksZh)
-                        .font(.bText(12)).foregroundStyle(Color.bText2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.bOverlay(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            }
-
             supportLetter
             HStack(alignment: .top, spacing: 26) {
                 overseasGroup
@@ -225,7 +209,7 @@ private struct AuthorCard: View {
                 .font(.bText(11.5)).foregroundStyle(Color.bText3)
                 .fixedSize(horizontal: false, vertical: true)
 
-            sectionHeader(L("找到我"), note: L("交流群、问题反馈都在这"))
+            sectionHeader(L("找到我"), note: "")
             HStack(alignment: .top, spacing: 14) {
                 qrTile(kind: "wechat", title: L("加我微信"), hint: L("个人二维码"))
                 qrTile(kind: "group", title: L("进交流群"), hint: L("群聊二维码"))
@@ -333,7 +317,9 @@ private struct AuthorCard: View {
     private func sectionHeader(_ title: String, note: String) -> some View {
         HStack(spacing: 8) {
             Text(title).font(.bText(11.5, .semibold)).foregroundStyle(Color.bText3)
-            Text(note).font(.bText(10.5)).foregroundStyle(Color.bText3.opacity(0.8))
+            if !note.isEmpty {
+                Text(note).font(.bText(10.5)).foregroundStyle(Color.bText3.opacity(0.8))
+            }
             Spacer()
         }
         .padding(.top, 2)
@@ -507,7 +493,7 @@ private struct UpdateCard: View {
                         .buttonStyle(CapsuleButtonStyle(tint: .bGreen, filled: true, compact: true))
                 }
             }
-            Text(L("更新流程：读取更新源 JSON → 版本比较 → 下载 → SHA-256 校验 → 解包后 codesign --verify --deep --strict → 管理员授权替换 /Applications 并重启。未配置更新源时如实提示，不会伪造更新。"))
+            Text(L("点击「检查更新」会从 GitHub Releases 获取新版本，校验后经管理员授权安装并重启。"))
                 .font(.bText(10.5)).foregroundStyle(Color.bText3).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -739,7 +725,7 @@ private struct SponsorsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(L("感谢支持"), subtitle: L("只有明确同意公开的昵称才会出现在这里"), icon: "heart.fill", tint: .bRed) {
+            CardTitle(L("感谢支持"), icon: "heart.fill", tint: .bRed) {
                 Pill(text: Lf("%d 位支持者", sponsors.count), color: .bRed, icon: "person.2.fill")
             }
             if sponsors.isEmpty {
@@ -750,7 +736,7 @@ private struct SponsorsCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 340), spacing: 10, alignment: .leading)],
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10, alignment: .leading)],
                           alignment: .leading, spacing: 10) {
                     ForEach(sponsors) { s in
                         HStack(spacing: 10) {

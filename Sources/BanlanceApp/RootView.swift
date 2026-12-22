@@ -75,6 +75,38 @@ struct ToastView: View {
     }
 }
 
+/// 品牌图标：优先用包内 AppIcon.icns；没有（debug 裸跑）则退回系统图标；再不行画一个渐变底 +「衡」的兜底 logo。
+struct BrandIcon: View {
+    var size: CGFloat = 40
+    var body: some View {
+        Group {
+            if let img = BrandIcon.image {
+                Image(nsImage: img).resizable().interpolation(.high)
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                        .fill(LinearGradient(colors: [Color(hex: 0x2C2C34), Color(hex: 0x1B1B21)], startPoint: .top, endPoint: .bottom))
+                    Text("衡").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .strokeBorder(Color.bOverlay(0.08), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+    }
+
+    private static let image: NSImage? = {
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let img = NSImage(contentsOf: url) { return img }
+        let sys = NSApp.applicationIconImage
+        return (sys?.size.width ?? 0) > 1 ? sys : nil
+    }()
+}
+
 struct SidebarView: View {
     /// 每个导航项右侧的核心指标（保持各行一致：有指标的页都给一个，避免出现空白占位）
     private func metricText(for page: AppPage) -> String? {
@@ -95,17 +127,16 @@ struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // 品牌区（让出红绿灯位置）
-            HStack(spacing: 11) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().interpolation(.high)
-                    .frame(width: 36, height: 36)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(L("衡")).font(.bText(21, .bold)).foregroundStyle(Color.bText)
-                    Text("BANLANCE").font(.system(size: 9.5, weight: .semibold, design: .rounded)).tracking(2.2).foregroundStyle(Color.bText3)
+            HStack(spacing: 13) {
+                BrandIcon(size: 46)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("衡")).font(.bText(26, .bold)).foregroundStyle(Color.bText)
+                    Text("BANLANCE").font(.system(size: 10, weight: .bold, design: .rounded)).tracking(2.6)
+                        .foregroundStyle(Color.bText2)
                 }
+                Spacer(minLength: 0)
             }
-            .padding(.top, 46)
+            .padding(.top, 44)
             .padding(.horizontal, 20)
             .padding(.bottom, 26)
 
@@ -137,10 +168,15 @@ struct SidebarView: View {
                             .shadow(color: (model.helperOnline ? Color.bGreen : Color.bOrange).opacity(0.8), radius: 4)
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(model.helperOnline ? L("Helper 在线") : L("只读模式"))
+                        Text(model.helperOnline
+                             ? (model.helperUpdateAvailable ? L("Helper 有新版本") : L("Helper 在线"))
+                             : L("只读模式"))
                             .font(.bText(14, .semibold)).foregroundStyle(Color.bText)
-                        Text("v\(model.version)")
-                            .font(.bNum(11.5, .medium)).foregroundStyle(Color.bText3)
+                        Text(model.helperOnline
+                             ? (model.helperUpdateAvailable ? "v\(model.caps.helperVersion) → v\(model.version)" : "v\(model.caps.helperVersion)")
+                             : L("未连接"))
+                            .font(.bNum(11.5, .medium))
+                            .foregroundStyle(model.helperUpdateAvailable ? Color.bOrange : Color.bText3)
                     }
                     Spacer(minLength: 0)
                 }

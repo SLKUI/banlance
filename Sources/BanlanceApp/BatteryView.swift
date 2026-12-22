@@ -12,7 +12,6 @@ struct BatteryView: View {
                 HStack(spacing: 8) {
                     Pill(text: model.battery.isPluggedIn ? L("已接电源") : L("使用电池供电"), color: model.battery.isPluggedIn ? .bGreen : .bBlue, icon: "powerplug.fill")
                     Pill(text: model.helperOnline ? model.chargeReasonText : L("只读模式"), color: model.helperOnline ? .bOrange : .bText2, icon: "info.circle.fill")
-                    PanelLayoutMenu(page: "battery", specs: specs)
                 }
             }
             PanelBoard(page: "battery", specs: specs)
@@ -122,7 +121,7 @@ private struct HealthCard: View {
                     InfoRow(label: L("当前容量"), value: model.battery.maxCapacity > 0 ? "\(model.battery.currentCapacity) mAh" : L("未读到"))
                     InfoRow(label: L("最大容量"), value: model.battery.maxCapacity > 0 ? "\(model.battery.maxCapacity) mAh" : L("未读到"), color: .bGreen)
                     InfoRow(label: L("设计容量"), value: model.battery.designCapacity > 0 ? "\(model.battery.designCapacity) mAh" : L("未读到"))
-                    InfoRow(label: L("循环次数"), value: model.battery.present ? L("\(model.battery.cycleCount) ×") : L("未读到"), color: .bPurple)
+                    InfoRow(label: L("循环次数"), value: model.battery.present ? Lf("%d ×", model.battery.cycleCount) : L("未读到"), color: .bPurple)
                     InfoRow(label: L("电池温度"), value: model.batteryTemp.map { TempFmt.text($0) } ?? L("未读到"), color: .bOrange)
                 }
             }
@@ -157,15 +156,18 @@ private struct ChargeStrategyCard: View {
             }
 
             HStack(alignment: .center, spacing: 20) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("充电上限")).font(.bText(11.5, .medium)).foregroundStyle(Color.bText3)
+                // 左：大数字
+                Group {
                     if model.helperOnline {
                         AnimatedNumber(value: Double(model.helperState.chargeLimit), decimals: 0, size: 46, color: .bOrange, suffix: "%")
                     } else {
-                        Text(L("未设置")).font(.bText(24, .semibold)).foregroundStyle(Color.bText3).padding(.vertical, 10)
+                        Text(L("未设置")).font(.bText(24, .semibold)).foregroundStyle(Color.bText3)
                     }
                 }
-                VStack(alignment: .leading, spacing: 6) {
+                .frame(width: 150, alignment: .leading)
+                // 右：标题 → 滑轨 → 预设，纵向排列
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(L("充电上限")).font(.bText(11.5, .medium)).foregroundStyle(Color.bText3)
                     BSlider(value: sliderValue, range: 50...100, step: 1, tint: .bOrange) { editing in
                         if !editing {
                             let v = Int(model.sliderDraft ?? Double(model.helperState.chargeLimit))
@@ -419,8 +421,7 @@ private struct CalibrationCard: View {
                     Button(L("开始校准")) { model.calibrate("start") }
                         .buttonStyle(CapsuleButtonStyle(tint: .bPurple, filled: true))
                         .disabled(!model.controlAvailable || !model.battery.isPluggedIn)
-                        .opacity((model.controlAvailable && model.battery.isPluggedIn) ? 1 : 0.4)
-                    Text(model.battery.isPluggedIn ? L("校准期间请保持电源连接") : L("请先连接电源"))
+                        Text(model.battery.isPluggedIn ? L("校准期间请保持电源连接") : L("请先连接电源"))
                         .font(.bText(11)).foregroundStyle(Color.bText3)
                 }
             }
@@ -434,10 +435,10 @@ private struct CalibrationCard: View {
         switch step {
         case .restFull:
             let remain = 3600 - Date().timeIntervalSince(start)
-            return remain > 0 ? L("静置还需 \(Int(remain / 60)) min") : L("即将结束")
+            return remain > 0 ? Lf("静置还需 %d min", Int(remain / 60)) : L("即将结束")
         case .restEmpty:
             let remain = 1800 - Date().timeIntervalSince(start)
-            return remain > 0 ? L("静置还需 \(Int(remain / 60)) min") : L("即将结束")
+            return remain > 0 ? Lf("静置还需 %d min", Int(remain / 60)) : L("即将结束")
         case .dischargeEmpty:
             return model.caps.dischargeSupported ? "电流 \(String(format: "%.2f", model.battery.amperage)) A" : L("此机型不支持主动放电")
         default:
@@ -528,22 +529,23 @@ private struct PowerDetailCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             CardTitle(L("电池与电源详情"), subtitle: L("AppleSmartBattery 实时读数"), icon: "bolt.batteryblock.fill", tint: .bBlue)
+            // 适配器名称可能很长，独占一行，避免在双列网格里被截断
+            InfoRow(label: L("适配器"), value: model.battery.adapter.name.isEmpty ? L("未读到") : model.battery.adapter.name)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible(), spacing: 24)], alignment: .leading, spacing: 10) {
-                InfoRow(label: L("适配器"), value: model.battery.adapter.name.isEmpty ? L("未读到") : model.battery.adapter.name)
-                InfoRow(label: L("适配器额定"), value: model.battery.adapter.watts > 0 ? String(format: "%.0f W", model.battery.adapter.watts) : L("未读到"), color: .bBlue)
-                InfoRow(label: L("适配器输出"), value: model.battery.adapter.voltage > 0 ? String(format: "%.1f V × %.2f A", model.battery.adapter.voltage, model.battery.adapter.current) : L("未读到"))
-                InfoRow(label: L("适配器输入"), value: model.battery.power.available ? String(format: "%.1f W", model.battery.power.adapterIn) : L("未读到"), color: .bBlue)
-                InfoRow(label: L("电池电压"), value: model.battery.voltage > 0 ? String(format: "%.2f V", model.battery.voltage) : L("未读到"))
-                InfoRow(label: L("电池电流"), value: model.battery.present ? String(format: "%+.2f A", model.battery.amperage) : L("未读到"), color: model.battery.amperage >= 0 ? .bGreen : .bOrange)
-                InfoRow(label: L("电池充入功率"), value: model.battery.power.available ? String(format: "%+.1f W", model.battery.power.battery) : L("未读到"), color: .bGreen)
-                InfoRow(label: L("系统使用功率"), value: model.battery.power.available ? String(format: "%.1f W", model.battery.power.system) : L("未读到"), color: .bPurple)
-                InfoRow(label: L("充电电流"), value: model.battery.chargingCurrent.map { String(format: "%.2f A", $0) } ?? L("未读到"))
-                InfoRow(label: L("充电电压"), value: model.battery.chargingVoltage.map { String(format: "%.2f V", $0) } ?? L("未读到"))
-                InfoRow(label: L("剩余放电时间"), value: model.battery.timeToEmptyMinutes.map { L("\($0 / 60) 小时 \($0 % 60) 分（放电）") } ?? L("未读到"))
-                InfoRow(label: L("预计充满时间"), value: model.battery.timeToFullMinutes.map { L("\($0) min") } ?? L("未读到"))
-                InfoRow(label: L("未充电原因码"), value: model.battery.notChargingReason.map { "\($0)" } ?? L("未读到"))
-                InfoRow(label: L("已充满标记"), value: model.battery.fullyCharged ? L("是") : L("否"))
-                InfoRow(label: L("适配器可充电"), value: model.battery.externalChargeCapable ? L("是") : L("否"))
+                InfoRow(label: L("适配器额定"), value: model.battery.adapter.watts > 0 ? String(format: "%.0f W", model.battery.adapter.watts) : L("未读到"), color: .bBlue, singleLine: true)
+                InfoRow(label: L("适配器输出"), value: model.battery.adapter.voltage > 0 ? String(format: "%.1f V × %.2f A", model.battery.adapter.voltage, model.battery.adapter.current) : L("未读到"), singleLine: true)
+                InfoRow(label: L("适配器输入"), value: model.battery.power.available ? String(format: "%.1f W", model.battery.power.adapterIn) : L("未读到"), color: .bBlue, singleLine: true)
+                InfoRow(label: L("电池电压"), value: model.battery.voltage > 0 ? String(format: "%.2f V", model.battery.voltage) : L("未读到"), singleLine: true)
+                InfoRow(label: L("电池电流"), value: model.battery.present ? String(format: "%+.2f A", model.battery.amperage) : L("未读到"), color: model.battery.amperage >= 0 ? .bGreen : .bOrange, singleLine: true)
+                InfoRow(label: L("电池充入功率"), value: model.battery.power.available ? String(format: "%+.1f W", model.battery.power.battery) : L("未读到"), color: .bGreen, singleLine: true)
+                InfoRow(label: L("系统使用功率"), value: model.battery.power.available ? String(format: "%.1f W", model.battery.power.system) : L("未读到"), color: .bPurple, singleLine: true)
+                InfoRow(label: L("充电电流"), value: model.battery.chargingCurrent.map { String(format: "%.2f A", $0) } ?? L("未读到"), singleLine: true)
+                InfoRow(label: L("充电电压"), value: model.battery.chargingVoltage.map { String(format: "%.2f V", $0) } ?? L("未读到"), singleLine: true)
+                InfoRow(label: L("剩余放电时间"), value: model.battery.timeToEmptyMinutes.map { Lf("%d 小时 %d 分（放电）", $0 / 60, $0 % 60) } ?? L("未读到"), singleLine: true)
+                InfoRow(label: L("预计充满时间"), value: model.battery.timeToFullMinutes.map { Lf("%d min", $0) } ?? L("未读到"), singleLine: true)
+                InfoRow(label: L("未充电原因码"), value: model.battery.notChargingReason.map { "\($0)" } ?? L("未读到"), singleLine: true)
+                InfoRow(label: L("已充满标记"), value: model.battery.fullyCharged ? L("是") : L("否"), singleLine: true)
+                InfoRow(label: L("适配器可充电"), value: model.battery.externalChargeCapable ? L("是") : L("否"), singleLine: true)
                 InfoRow(label: L("电池厂商"), value: model.battery.manufacturer.isEmpty ? L("未读到") : model.battery.manufacturer)
             }
         }
