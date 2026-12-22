@@ -83,7 +83,7 @@ struct SidebarView: View {
             return model.battery.present ? "\(Int(model.percent))%" : nil
         case .cooling:
             guard let t = model.cpuTemp else { return nil }
-            return String(format: "%.0f°", t)
+            return TempFmt.text(t, 0)
         case .apps:
             return model.powerApps.isEmpty ? nil : "\(model.powerApps.count)"
         default:
@@ -126,23 +126,31 @@ struct SidebarView: View {
             Spacer(minLength: 16)
 
             // 状态卡
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(model.helperOnline ? Color.bGreen : Color.bOrange)
-                        .frame(width: 8, height: 8)
-                        .shadow(color: (model.helperOnline ? Color.bGreen : Color.bOrange).opacity(0.8), radius: 4)
-                    Text(model.helperOnline ? L("Helper 在线") : L("只读模式"))
-                        .font(.bText(12.5, .semibold)).foregroundStyle(Color.bText)
-                    Spacer()
-                    Text("v\(model.version)").font(.bNum(11, .medium)).foregroundStyle(Color.bText3)
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 9) {
+                    ZStack {
+                        Circle().fill((model.helperOnline ? Color.bGreen : Color.bOrange).opacity(0.16))
+                            .frame(width: 26, height: 26)
+                        Circle()
+                            .fill(model.helperOnline ? Color.bGreen : Color.bOrange)
+                            .frame(width: 10, height: 10)
+                            .shadow(color: (model.helperOnline ? Color.bGreen : Color.bOrange).opacity(0.8), radius: 4)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(model.helperOnline ? L("Helper 在线") : L("只读模式"))
+                            .font(.bText(14, .semibold)).foregroundStyle(Color.bText)
+                        Text("v\(model.version)")
+                            .font(.bNum(11.5, .medium)).foregroundStyle(Color.bText3)
+                    }
+                    Spacer(minLength: 0)
                 }
+                Rectangle().fill(Color.bOverlay(0.06)).frame(height: 1)
                 Text(model.profile.model)
-                    .font(.bNum(11.5, .medium)).foregroundStyle(Color.bText2)
+                    .font(.bNum(13, .semibold)).foregroundStyle(Color.bText2)
                 Text("\(model.profile.osVersion) · \(model.profile.arch)")
-                    .font(.bText(10.5)).foregroundStyle(Color.bText3).lineLimit(1)
+                    .font(.bText(11.5)).foregroundStyle(Color.bText3).lineLimit(1)
             }
-            .padding(13)
+            .padding(14)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.bOverlay(0.045)))
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.bOverlay(0.06), lineWidth: 1))
             .padding(.horizontal, 14)

@@ -29,7 +29,7 @@ struct AppsView: View {
             HStack(alignment: .top, spacing: 18) {
                 // 左：App 榜
                 leaderboard(title: L("耗电 App"),
-                            subtitle: L("按应用名合并同一 App 的所有进程"),
+                            subtitle: L("按耗电量从高到低，已合并同一 App 的所有进程"),
                             icon: "app.dashed",
                             tint: .bBlue,
                             rows: model.powerApps,

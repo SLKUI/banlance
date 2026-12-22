@@ -25,11 +25,28 @@ struct SettingsView: View {
         }
     }
 
+    private var appearanceNow: String {
+        switch model.settings.appearance {
+        case .system:
+            let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return dark ? L("深色") : L("浅色")
+        case .light: return L("浅色")
+        case .dark: return L("深色")
+        }
+    }
+
+    private var languageNow: String {
+        switch L10n.current {
+        case "en": return "English"
+        default: return L("简体中文")
+        }
+    }
+
     // MARK: - 通用
 
     private var generalGroup: some View {
         SettingsGroup(title: L("通用"), icon: "gearshape.fill", tint: .bText2) {
-            SettingsRow(title: L("外观"), desc: L("跟随系统，或固定浅色 / 深色")) {
+            SettingsRow(title: L("外观"), desc: L("跟随系统，或固定浅色 / 深色") + " · " + L("当前") + " " + appearanceNow) {
                 BSegmented(options: [
                     (AppAppearance.system, L("跟随系统"), nil),
                     (.light, L("浅色"), nil),
@@ -38,7 +55,7 @@ struct SettingsView: View {
                 .frame(width: 260)
             }
             SettingsDivider()
-            SettingsRow(title: L("界面语言"), desc: L("全部菜单、卡片与提示均为中英双版")) {
+            SettingsRow(title: L("界面语言"), desc: L("全部菜单、卡片与提示均为中英双版") + " · " + L("当前") + " " + languageNow) {
                 BSegmented(options: [
                     ("system", L("跟随系统"), nil),
                     ("zh-Hans", L("简体中文"), nil),
@@ -47,7 +64,7 @@ struct SettingsView: View {
                 .frame(width: 260)
             }
             SettingsDivider()
-            SettingsRow(title: L("温度单位"), desc: L("默认跟随系统区域；也可手动固定为摄氏或华氏")) {
+            SettingsRow(title: L("温度单位"), desc: L("默认跟随系统区域；也可手动固定为摄氏或华氏") + " · " + L("当前") + " " + TempFmt.suffix) {
                 BSegmented(options: TempUnitOption.allCases.map { ($0, $0.title(en: L10n.isEnglish), nil) },
                            selection: Binding(get: { model.tempUnit }, set: { model.setTempUnit($0) }), tint: .bOrange)
                 .frame(width: 260)
@@ -74,13 +91,6 @@ struct SettingsView: View {
 
     private var menuBarGroup: some View {
         SettingsGroup(title: L("菜单栏"), icon: "menubar.rectangle", tint: .bBlue) {
-            SettingsRow(title: L("显示风扇图标"), desc: L("电池图标旁再显示一枚风扇图标，接管时变实心")) {
-                Toggle("", isOn: Binding(get: { model.settings.menuBarShowFan }, set: { on in
-                    model.updateSettings { $0.menuBarShowFan = on }
-                }))
-                .labelsHidden().toggleStyle(BSwitchStyle(tint: .bBlue))
-            }
-            SettingsDivider()
             SettingsRow(title: L("快捷面板内容"), desc: L("面板包含电池、风扇、温度三项核心指标与功率分流")) {
                 HStack(spacing: 6) {
                     Pill(text: L("电池"), color: .bGreen)

@@ -24,9 +24,12 @@ struct PanelPlacement: Codable, Equatable, Identifiable {
     var y: Double
     var w: Double
     var h: Double
+    /// 高度是否仍由内容自动决定（用户手动拉过右下角后变为 false）
+    var auto: Bool = true
 
     init(id: String, x: Double = 0, y: Double = 0, w: Double = 0, h: Double = 0) {
         self.id = id; self.x = x; self.y = y; self.w = w; self.h = h
+        self.auto = true
     }
 
     // 兼容旧版 panels.json（span / height / 没有坐标）
@@ -37,6 +40,7 @@ struct PanelPlacement: Codable, Equatable, Identifiable {
         y = (try? c.decode(Double.self, forKey: .y)) ?? -1
         w = (try? c.decode(Double.self, forKey: .w)) ?? 0
         h = (try? c.decode(Double.self, forKey: .h)) ?? 0
+        auto = (try? c.decode(Bool.self, forKey: .auto)) ?? true
     }
 
     var isPlaced: Bool { x >= 0 && y >= 0 && w > 0 && h > 0 }
@@ -163,8 +167,69 @@ final class PanelStore: ObservableObject {
         guard var st = pages[page], let i = st.placements.firstIndex(where: { $0.id == id }) else { return }
         st.placements[i].x = Double(max(0, x))
         st.placements[i].y = Double(max(0, y))
+        // 用户手动摆过（移动或缩放）就不再自动改它的位置和高度
+        st.placements[i].auto = false
         st.placements[i].w = Double(w)
         st.placements[i].h = Double(h)
+        pages[page] = st
+        schedulePersist()
+    }
+
+    /// 紧凑排布：卡片高度变化后把下方卡片向上收，避免出现一大块空白
+    func compact(page: String) {
+        loadIfNeeded()
+        guard var st = pages[page] else { return }
+        var obstacles: [PanelPlacement] = []
+        let sorted = st.placements.filter { $0.isPlaced }.sorted { $0.y < $1.y }
+        var changed = false
+        for p in sorted {
+            var y: Double = 0
+            for q in obstacles {
+                let overlapX = p.x < q.x + q.w && q.x < p.x + p.w
+                guard overlapX else { continue }
+                if q.y <= y + p.h && q.y + q.h > y {
+                    y = q.y + q.h
+                }
+            }
+            // 限制移动量，避免卡片乱跳
+            y = min(y, p.y)
+            if abs(y - p.y) > 0.5, let i = st.placements.firstIndex(where: { $0.id == p.id }) {
+                st.placements[i].y = y
+                changed = true
+                obstacles.append(st.placements[i])
+            } else {
+                obstacles.append(p)
+            }
+        }
+        if changed {
+            pages[page] = st
+            schedulePersist()
+        }
+    }
+
+    /// 两张卡片互换位置（各自保留尺寸，只交换坐标）
+    func swap(page: String, a: String, b: String) {
+        loadIfNeeded()
+        guard var st = pages[page],
+              let i = st.placements.firstIndex(where: { $0.id == a }),
+              let j = st.placements.firstIndex(where: { $0.id == b }) else { return }
+        let fa = st.placements[i], fb = st.placements[j]
+        st.placements[i].x = fb.x
+        st.placements[i].y = fb.y
+        st.placements[j].x = fa.x
+        st.placements[j].y = fa.y
+        pages[page] = st
+        schedulePersist()
+    }
+
+    /// 内容自适应高度（只在 auto 状态下生效，避免覆盖用户手动拉的尺寸）
+    func setHeight(page: String, id: String, h: CGFloat) {
+        loadIfNeeded()
+        guard var st = pages[page], let i = st.placements.firstIndex(where: { $0.id == id }),
+              st.placements[i].auto else { return }
+        let target = Double(max(120, h))
+        guard abs(st.placements[i].h - target) > 12 else { return }
+        st.placements[i].h = target
         pages[page] = st
         schedulePersist()
     }
@@ -219,30 +284,42 @@ struct PanelBoard: View {
     @ObservedObject private var store = PanelStore.shared
     @State private var list: [PanelPlacement] = []
     @State private var canvasWidth: CGFloat = 0
+    @State private var draggingID: String? = nil
 
     var body: some View {
         GeometryReader { proxy in
             let width = max(320, proxy.size.width)
             let needed = list.map { CGFloat($0.y + $0.h) }.max() ?? 320
             ZStack(alignment: .topLeading) {
-                ForEach(list) { p in
+                ForEach(list, id: \.id) { p in
                     if let spec = specs.first(where: { $0.id == p.id }) {
                         FreePanel(page: page, spec: spec, placement: p,
                                   canvasWidth: width,
                                   canvasHeight: max(needed + gap, 420),
+                                  draggingID: $draggingID,
+                                  onSwap: { other in
+                                      withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                                          store.swap(page: page, a: p.id, b: other)
+                                      }
+                                  },
                                   store: store)
                             .frame(width: CGFloat(p.w), height: CGFloat(p.h))
+                            .zIndex(draggingID == p.id ? 20 : 0)
                     }
                 }
             }
             .frame(width: width, height: max(needed + gap, 420), alignment: .topLeading)
             .onAppear { refresh(width: width) }
             .onChange(of: width) { w in refresh(width: w) }
+            .onReceive(store.$pages) { _ in
+                if canvasWidth > 0 {
+                    list = store.ensure(page: page, specs: specs, canvasWidth: canvasWidth)
+                }
+            }
         }
         .frame(height: canvasHeight)
     }
 
-    /// 只在尺寸变化 / 数据变更时重算并落盘，避免布局函数在每帧里写 @Published 造成循环刷新
     private func refresh(width: CGFloat) {
         canvasWidth = width
         list = store.ensure(page: page, specs: specs, canvasWidth: width)
@@ -256,19 +333,26 @@ struct PanelBoard: View {
 
 // MARK: - 单个自由面板
 
+private struct ContentHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 private struct FreePanel: View {
     let page: String
     let spec: PanelSpec
     let placement: PanelPlacement
     let canvasWidth: CGFloat
     let canvasHeight: CGFloat
+    @Binding var draggingID: String?
+    let onSwap: (String) -> Void
     @ObservedObject var store: PanelStore
 
     @State private var hovered = false
     @State private var dragOrigin: CGPoint? = nil
     @State private var livePos: CGPoint = .zero
     @State private var liveSize: CGSize? = nil
-    @State private var dragging = false
+    @State private var swapCandidate: String? = nil
 
     private var pos: CGPoint {
         if dragOrigin != nil { return livePos }
@@ -279,107 +363,118 @@ private struct FreePanel: View {
         liveSize ?? CGSize(width: placement.w, height: placement.h)
     }
 
-    private let minW: CGFloat = 320
-    private let minH: CGFloat = 168
+    private let minW: CGFloat = 300
+    private let minH: CGFloat = 150
 
     var body: some View {
-        spec.content()
-            .environment(\.suppressCardChrome, true)
-            .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(LinearGradient(colors: [.bCardTop, .bCardBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.bOverlay(hovered || dragging ? 0.18 : 0.08), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(dragging ? 0.35 : 0.16), radius: dragging ? 24 : 14, x: 0, y: dragging ? 12 : 6)
-            .overlay(alignment: .topTrailing) { chrome }
-            .overlay(alignment: .bottomTrailing) { resizeCorner }
-            .onHover { hovered = $0 }
-            .offset(x: pos.x, y: pos.y)
-            .zIndex(dragging ? 10 : 0)
-            .animation(.easeOut(duration: 0.16), value: hovered)
-            .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.86), value: placement.x)
-    }
-
-    // MARK: 顶部悬停工具条（拖动 / 移除）
-
-    private var chrome: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "hand.draw.fill")
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(Color.bText3)
-                .frame(width: 22, height: 20)
-                .contentShape(Rectangle())
-                .help(L("按住拖动卡片，可放到任意位置"))
-                .gesture(dragGesture)
-
-            Button { store.remove(page: page, id: placement.id) } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(Color.bText3)
-                    .frame(width: 22, height: 20)
+        GeometryReader { g in
+            // 内容先按「设计宽度」排版，再等比缩放进卡片：任意尺寸都不会被裁切
+            let designW: CGFloat = spec.defaultSpan >= 2 ? 1160 : 660
+            let designH = max(140, spec.defaultHeight)
+            let scale = min(1, g.size.width / designW, g.size.height / designH)
+            ZStack(alignment: .top) {
+                spec.content()
+                    .environment(\.suppressCardChrome, true)
+                    // 内容在设计区内纵向撑满：卡片被拉高时不会在下方留出大块空白
+                    .frame(width: designW, height: designH, alignment: .top)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                // 仅标题行区域可拖动卡片，滑块 / 按钮照常操作
+                Color.clear
                     .contentShape(Rectangle())
+                    .frame(height: 44)
+                    .gesture(dragGesture)
             }
-            .buttonStyle(.plain)
-            .help(L("移除面板"))
+                .scaleEffect(scale, anchor: .topLeading)
+                .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 3)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.bOverlay(0.10), lineWidth: 1))
-        .opacity(hovered ? 1 : 0)
-        .padding(8)
-        .animation(.easeOut(duration: 0.15), value: hovered)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.thinMaterial)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Color.bCardTop.opacity(0.55))
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.bOverlay(hovered || dragOrigin != nil ? 0.20 : 0.08), lineWidth: 1)
+        )
+        .overlay(alignment: .bottomTrailing) { resizeHandle }
+        .shadow(color: .black.opacity(dragOrigin != nil ? 0.34 : 0.14),
+                radius: dragOrigin != nil ? 26 : 14, x: 0, y: dragOrigin != nil ? 14 : 6)
+        .scaleEffect(dragOrigin != nil ? 1.015 : 1)
+        .offset(x: pos.x, y: pos.y)
+        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: placement.x)
+        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: placement.y)
+        .animation(.easeOut(duration: 0.16), value: hovered)
+        .onHover { hovered = $0 }
     }
+
+    // MARK: 整卡拖动（无任何按钮，拖哪都行）+ 拖到别的卡片上互换位置
 
     private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 1)
+        DragGesture(minimumDistance: 8, coordinateSpace: .named("panelCanvas"))
             .onChanged { v in
                 if dragOrigin == nil {
                     dragOrigin = CGPoint(x: placement.x, y: placement.y)
                     livePos = dragOrigin!
-                    dragging = true
+                    draggingID = placement.id
                 }
                 let nx = min(max(0, dragOrigin!.x + v.translation.width), max(0, canvasWidth - size.width))
                 let ny = min(max(0, dragOrigin!.y + v.translation.height), max(0, canvasHeight - 40))
                 livePos = CGPoint(x: nx, y: ny)
+                swapCandidate = (store.pages[page]?.placements ?? [])
+                    .first(where: { $0.id != placement.id && $0.isPlaced
+                        && CGRect(x: $0.x, y: $0.y, width: $0.w, height: $0.h)
+                            .contains(CGPoint(x: nx + size.width / 2, y: ny + size.height / 2)) })?.id
             }
             .onEnded { _ in
-                store.setFrame(page: page, id: placement.id, x: livePos.x, y: livePos.y, w: size.width, h: size.height)
+                if let target = swapCandidate {
+                    onSwap(target)
+                } else {
+                    store.setFrame(page: page, id: placement.id,
+                                   x: livePos.x, y: livePos.y, w: size.width, h: size.height)
+                }
+                swapCandidate = nil
+                draggingID = nil
                 dragOrigin = nil
-                dragging = false
             }
     }
 
-    // MARK: 右下角自由缩放（像窗口一样拖拽）
+    // MARK: 右下角缩放（拖拽即可，没有按钮）
 
-    private var resizeCorner: some View {
-        Image(systemName: "arrow.up.left.and.arrow.down.right")
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(hovered ? Color.bText2 : Color.bText3.opacity(0.5))
-            .frame(width: 26, height: 24)
-            .contentShape(Rectangle())
-            .help(L("拖动可自由调整宽高"))
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { v in
-                        let base = liveSize ?? CGSize(width: placement.w, height: placement.h)
-                        let w = min(max(minW, base.width + v.translation.width), max(minW, canvasWidth - pos.x))
-                        let h = max(minH, base.height + v.translation.height)
-                        liveSize = CGSize(width: w, height: h)
+    private var resizeHandle: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(Color.bText3.opacity(hovered ? 0.55 : 0.22))
+                .frame(width: 10, height: 1.5)
+                .rotationEffect(.degrees(-45))
+                .offset(x: 3, y: 4)
+            RoundedRectangle(cornerRadius: 2)
+                .fill(Color.bText3.opacity(hovered ? 0.55 : 0.22))
+                .frame(width: 6, height: 1.5)
+                .rotationEffect(.degrees(-45))
+                .offset(x: 6, y: 7)
+        }
+        .frame(width: 24, height: 24)
+        .contentShape(Rectangle())
+        .help(L("拖动右下角可自由调整大小"))
+        .gesture(
+            DragGesture(minimumDistance: 1)
+                .onChanged { v in
+                    let base = liveSize ?? CGSize(width: placement.w, height: placement.h)
+                    let w = min(max(minW, base.width + v.translation.width), max(minW, canvasWidth - pos.x))
+                    let h = max(minH, base.height + v.translation.height)
+                    liveSize = CGSize(width: w, height: h)
+                }
+                .onEnded { _ in
+                    if let s = liveSize {
+                        store.setFrame(page: page, id: placement.id, x: pos.x, y: pos.y, w: s.width, h: s.height)
                     }
-                    .onEnded { _ in
-                        if let s = liveSize {
-                            store.setFrame(page: page, id: placement.id, x: pos.x, y: pos.y, w: s.width, h: s.height)
-                        }
-                        liveSize = nil
-                    }
-            )
-            .padding(5)
+                    liveSize = nil
+                }
+        )
     }
 }
 
@@ -393,7 +488,7 @@ struct PanelLayoutMenu: View {
 
     var body: some View {
         Menu {
-            Section(L("拖住卡片左上角的手柄可自由移动，拖右下角可自由缩放")) {
+            Section(L("按住卡片任意位置即可拖动换位，拖右下角可缩放；拖到另一张卡片上会互换位置")) {
                 if store.hidden(page: page, specs: specs).isEmpty {
                     Text(L("已添加全部面板"))
                 } else {

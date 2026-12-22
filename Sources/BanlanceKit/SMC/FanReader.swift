@@ -136,30 +136,54 @@ public enum SensorReader {
         return out.sorted { $0.celsius > $1.celsius }
     }
 
-    /// CPU / GPU 代表温度选择（优先近端，其次核心最高值）
-    public static func cpuTemperature(from sensors: [TemperatureSensor]) -> Double? {
+    public static func cpuTemperature(from sensors: [TemperatureSensor]) -> Double? { cpuPick(from: sensors)?.value }
+    public static func gpuTemperature(from sensors: [TemperatureSensor]) -> Double? { gpuPick(from: sensors)?.value }
+    public static func batteryTemperature(from sensors: [TemperatureSensor]) -> Double? { batteryPick(from: sensors)?.value }
+
+    public struct Picked: Equatable {
+        public var value: Double
+        public var key: String?
+        public var name: String
+        public init(value: Double, key: String?, name: String) {
+            self.value = value; self.key = key; self.name = name
+        }
+    }
+
+    /// CPU / GPU 代表温度选择（优先近端，其次核心最高值），同时返回来源传感器，便于 UI 标注
+    public static func cpuPick(from sensors: [TemperatureSensor]) -> Picked? {
         let prefs = ["TC0P", "Tp0P", "TC0D", "TC0E", "TC0F", "TC0H"]
         for p in prefs {
-            if let s = sensors.first(where: { $0.key == p }) { return s.celsius }
+            if let s = sensors.first(where: { $0.key == p }) {
+                return Picked(value: s.celsius, key: s.key, name: s.name)
+            }
         }
         let cores = sensors.filter { $0.key.hasPrefix("TC") || $0.key.hasPrefix("Tp0") }
-        return cores.map(\.celsius).max()
+        guard let top = cores.max(by: { $0.celsius < $1.celsius }) else { return nil }
+        return Picked(value: top.celsius, key: top.key, name: "核心最高值")
     }
 
-    public static func gpuTemperature(from sensors: [TemperatureSensor]) -> Double? {
+    public static func gpuPick(from sensors: [TemperatureSensor]) -> Picked? {
         let prefs = ["TG0P", "TG0D", "Tp1P", "Tg0P"]
         for p in prefs {
-            if let s = sensors.first(where: { $0.key == p }) { return s.celsius }
+            if let s = sensors.first(where: { $0.key == p }) {
+                return Picked(value: s.celsius, key: s.key, name: s.name)
+            }
         }
         let g = sensors.filter { $0.key.hasPrefix("TG") }
-        return g.map(\.celsius).max()
+        guard let top = g.max(by: { $0.celsius < $1.celsius }) else { return nil }
+        return Picked(value: top.celsius, key: top.key, name: "核心最高值")
     }
 
-    public static func batteryTemperature(from sensors: [TemperatureSensor]) -> Double? {
+    public static func batteryPick(from sensors: [TemperatureSensor]) -> Picked? {
         let prefs = ["TB0T", "TB1T", "TB2T", "TB0t"]
-        for p in prefs {
-            if let s = sensors.first(where: { $0.key == p }) { return s.celsius }
+        for loop_i in 0..<prefs.count {
+            let p = prefs[loop_i]
+            if let s = sensors.first(where: { $0.key == p }) {
+                return Picked(value: s.celsius, key: s.key, name: s.name)
+            }
         }
-        return sensors.filter { $0.key.hasPrefix("TB") }.map(\.celsius).max()
+        return sensors.filter { $0.key.hasPrefix("TB") }
+            .max(by: { $0.celsius < $1.celsius })
+            .map { Picked(value: $0.celsius, key: $0.key, name: $0.name) }
     }
 }

@@ -84,6 +84,10 @@ final class AppModel: ObservableObject {
     @Published var cpuTemp: Double? = nil
     @Published var gpuTemp: Double? = nil
     @Published var batteryTemp: Double? = nil
+    /// 三个代表温度各自取自哪个传感器（用于 UI 标注，避免"上面 57°、下面 54°"的困惑）
+    @Published var cpuTempSource: SensorReader.Picked? = nil
+    @Published var gpuTempSource: SensorReader.Picked? = nil
+    @Published var batteryTempSource: SensorReader.Picked? = nil
     @Published var smcAvailable = true
 
     // Helper / 控制状态
@@ -102,6 +106,7 @@ final class AppModel: ObservableObject {
             TempFmt.resolved = TempFmt.resolve(settings.tempUnit)
             let hidden = settings.hideDockIcon
             if AppDelegate.hideDockIcon != hidden { AppDelegate.applyDockVisibility(hidden: hidden) }
+            applyAppearance()
         }
     }
     @Published var author = AuthorInfo()
@@ -155,12 +160,16 @@ final class AppModel: ObservableObject {
     }
 
     /// 外观：跟随系统 / 浅色 / 深色
-    var preferredColorScheme: ColorScheme? {
+    var preferredColorScheme: ColorScheme? { nil }
+
+    /// 外观：直接改 NSApp.appearance，让自适应配色真正生效（system = 跟随系统）
+    func applyAppearance() {
         switch settings.appearance {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
         }
+        for w in NSApp.windows { w.appearance = NSApp.appearance }
     }
 
     var percent: Double { battery.percent }
@@ -214,6 +223,7 @@ final class AppModel: ObservableObject {
     // MARK: - 生命周期
 
     func start() {
+        applyAppearance()
         guard !started else { return }
         started = true
         AppPaths.ensureDirectories()
@@ -468,9 +478,13 @@ final class AppModel: ObservableObject {
     }
 
     private func recomputeTemps() {
-        cpuTemp = SensorReader.cpuTemperature(from: sensors)
-        gpuTemp = SensorReader.gpuTemperature(from: sensors)
-        batteryTemp = SensorReader.batteryTemperature(from: sensors) ?? battery.temperatureC
+        let c = SensorReader.cpuPick(from: sensors)
+        let g = SensorReader.gpuPick(from: sensors)
+        let b = SensorReader.batteryPick(from: sensors)
+        cpuTempSource = c; cpuTemp = c?.value
+        gpuTempSource = g; gpuTemp = g?.value
+        batteryTempSource = b ?? battery.temperatureC.map { SensorReader.Picked(value: $0, key: nil, name: "AppleSmartBattery") }
+        batteryTemp = b?.value ?? battery.temperatureC
         smcAvailable = !sensors.isEmpty || !fans.fans.isEmpty
     }
 
@@ -1250,6 +1264,8 @@ I spent years as a sales manager leading teams; now I build my own products with
                     }()
                     let rawName = it.command.split(separator: "/").last.map(String.init) ?? it.command
 
+                    // 排除采样工具自身（top / ps），避免它出现在进程榜里
+                    if rawName == "top" || rawName == "ps" { continue }
                     if isRealApp {
                         // App 榜：只收真正的 .app（有 bundle 的进程），并按 App 合并所有子进程
                         let name = app?.localizedName ?? bundleID ?? rawName
@@ -1261,15 +1277,21 @@ I spent years as a sales manager leading teams; now I build my own products with
                             grouped[name] = PowerAppRow(name: name, cpu: it.cpu, share: 0, icon: app?.icon, pids: [pid])
                         }
                     } else {
-                        // 进程榜：只收系统守护进程/命令行工具，不把 App 的子进程混进来
+                        // 进程榜：只收系统守护进程/命令行工具。
+                        // 任何位于 .app bundle 内的可执行文件（含 App 的 Helper）一律归入 App，不进进程榜。
+                        if app?.bundleURL != nil || it.command.contains(".app/") { continue }
                         // 进程名优先用完整可执行名（top 会把 COMMAND 截断到 15 字符）
                         let fullName = app?.localizedName ?? rawName
+                        // App 的 Helper / Renderer / GPU 等子进程（名字里带 Helper 或括号角色）不算系统进程
+                        if fullName.contains(" Helper") || fullName.contains("(Renderer)")
+                            || fullName.contains("(GPU)") || fullName.hasSuffix("Helper") { continue }
                         let name = fullName
                         procs.append(PowerAppRow(name: name, cpu: it.cpu, share: 0,
                                                  icon: nil, pids: [pid]))
                     }
                 }
 
+                // App 榜严格按耗电量（CPU 合计）从大到小排序
                 let rows = grouped.values.sorted { $0.cpu > $1.cpu }
                 let total = max(rows.reduce(0) { $0 + $1.cpu }, 0.01)
                 self.powerApps = rows.prefix(40).map { r in var c = r; c.share = r.cpu / total; return c }

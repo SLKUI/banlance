@@ -58,8 +58,8 @@ struct BanlanceAppMain: App {
             MenuBarPanel()
                 .environmentObject(model)
         } label: {
-            MenuBarLabel()
-                .environmentObject(model)
+            // 用 SwiftUI 直接绘制模板图标：不依赖 NSImage 模板标记，避免在部分系统上显示成黑方块
+            MenuBarGlyph(charging: model.battery.isCharging)
         }
         .menuBarExtraStyle(.window)
     }
@@ -162,20 +162,36 @@ enum MenuBarIcon {
     }
 }
 
+/// 菜单栏图标：纯 SwiftUI 形状（模板色），不会出现黑方块
+struct MenuBarGlyph: View {
+    var charging: Bool
+
+    var body: some View {
+        ZStack {
+            // 外圈：缺口圆环（仪表造型）
+            Circle()
+                .trim(from: 0.12, to: 0.88)
+                .stroke(style: StrokeStyle(lineWidth: 1.9, lineCap: .round))
+                .frame(width: 15, height: 15)
+            // 中央闪电 / 指针
+            if charging {
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .offset(x: 0.3, y: 0.3)
+            } else {
+                Circle().frame(width: 4.5, height: 4.5)
+            }
+        }
+        .frame(width: 18, height: 18)
+        .help(charging ? L("充电中") : L("衡 Banlance"))
+    }
+}
+
 struct MenuBarLabel: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        // 菜单栏只显示图标（不显示百分比/温度数字），细节都在点开的面板里
-        HStack(spacing: 5) {
-            Image(nsImage: model.battery.isCharging ? MenuBarIcon.charging : MenuBarIcon.normal)
-                .renderingMode(.template)
-            if model.settings.menuBarShowFan {
-                Image(systemName: model.fanMode == .auto ? "fanblades" : "fanblades.fill")
-                    .font(.system(size: 13, weight: .medium))
-            }
-        }
-        .help(model.battery.present ? "\(Int(model.battery.percent))% · 上限 \(model.helperState.chargeLimit)%" : L("衡 Banlance"))
+        MenuBarGlyph(charging: model.battery.isCharging)
     }
 }
 
@@ -190,21 +206,21 @@ struct MenuBarPanel: View {
     private var limit: Int { model.helperState.chargeLimit > 0 ? model.helperState.chargeLimit : 100 }
 
     var body: some View {
+        // 紧凑版：只保留 电池 + 功率 + 一行风扇模式，不再堆完整预设列表
         VStack(spacing: 0) {
-            header.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
-            Divider().overlay(Color.bOverlay(0.08))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    batterySection
-                    fanSection
-                }
-                .padding(14)
+            header.padding(.horizontal, 14).padding(.top, 11).padding(.bottom, 8)
+            Divider().overlay(Color.bOverlay(0.10))
+            VStack(alignment: .leading, spacing: 12) {
+                batterySection
+                miniPowerRow
+                fanSectionCompact
             }
-            .frame(maxHeight: 560)
-            Divider().overlay(Color.bOverlay(0.08))
-            footer.padding(.horizontal, 14).padding(.vertical, 10)
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            Divider().overlay(Color.bOverlay(0.10))
+            footer.padding(.horizontal, 14).padding(.vertical, 9)
         }
-        .frame(width: 372)
+        .frame(width: 320)
+        .background(VisualEffectView(material: .popover, blending: .behindWindow).ignoresSafeArea())
     }
 
     // MARK: 顶部（只有身份与温度单位，不再堆指标）
@@ -255,49 +271,24 @@ struct MenuBarPanel: View {
                          trailing: model.battery.isCharging ? L("充电中")
                             : (pluggedIn ? L("已接电源") : L("电池供电")),
                          tint: model.battery.isCharging ? .bGreen : (pluggedIn ? .bBlue : .bOrange))
-
             batteryBar
-
             HStack(spacing: 6) {
-                Text(L("充电上限")).font(.bText(10)).foregroundStyle(Color.bText3)
-                Text("\(limit)%").font(.bNum(11, .semibold)).foregroundStyle(Color.bOrange)
-                Spacer(minLength: 6)
-                Button {
-                    model.setChargeLimit(100)
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(L("充满")).font(.bText(10.5, .medium))
-                        Image(systemName: "plus.circle.fill").font(.system(size: 10, weight: .semibold))
-                    }
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(Capsule().fill(Color.bOverlay(0.07)))
-                    .foregroundStyle(Color.bText2)
-                }
-                .buttonStyle(.plain)
-                .disabled(!model.controlAvailable)
-                .help(L("把充电上限临时设为 100%，充满后回到原上限"))
-            }
-
-            HStack(spacing: 5) {
-                ForEach([60, 70, 80, 85, 90, 100], id: \.self) { v in
+                Text(L("上限")).font(.bText(10)).foregroundStyle(Color.bText3)
+                Text("\(limit)%").font(.bNum(11.5, .semibold)).foregroundStyle(Color.bOrange)
+                Spacer(minLength: 4)
+                ForEach([80, 60, 100], id: \.self) { v in
                     let on = model.helperOnline && model.helperState.chargeLimit == v
                     Button { model.setChargeLimit(v) } label: {
-                        Text("\(v)")
-                            .font(.bNum(11, .semibold)).monospacedDigit()
-                            .frame(maxWidth: .infinity).padding(.vertical, 4)
-                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(on ? Color.bOrange : Color.bOverlay(0.055)))
+                        Text(v == 100 ? L("充满") : "\(v)%")
+                            .font(.bNum(10.5, .semibold)).monospacedDigit()
+                            .padding(.horizontal, 8).padding(.vertical, 3.5)
+                            .background(Capsule().fill(on ? Color.bOrange : Color.bOverlay(0.07)))
                             .foregroundStyle(on ? Color.bOnAccent : Color.bText2)
                     }
                     .buttonStyle(.plain)
                     .disabled(!model.controlAvailable)
                 }
             }
-            .animation(.snappy(duration: 0.2), value: model.helperState.chargeLimit)
-
-            statusNote
-
-            miniPowerRow
         }
     }
 
@@ -363,56 +354,44 @@ struct MenuBarPanel: View {
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.bOverlay(0.04)))
     }
 
-    private var statusNote: some View {
-        Text(noteText)
-            .font(.bText(10.5))
-            .foregroundStyle(Color.bText2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 10).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.bOverlay(0.04)))
-    }
+    // MARK: 下半部分：风扇（紧凑，一行模式切换）
 
-    private var noteText: String {
-        if !pluggedIn {
-            return L("电池正在为整机供电，接上电源可降低循环损耗")
-        }
-        if model.battery.percent >= Double(limit) + 0.5 {
-            return String(format: L("已充至 %d%% 上限，改由电源直接供电；电量低于上限 5%% 时自动恢复充电"), limit)
-        }
-        if model.battery.isCharging {
-            return String(format: L("正在充电，达到 %d%% 后停止并转为电源供电"), limit)
-        }
-        return String(format: L("维持在 %d%% 上限附近，由电源直接供电，电池基本不参与放电"), limit)
-    }
-
-    // MARK: 下半部分：风扇
-
-    private var fanSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+    private var fanSectionCompact: some View {
+        VStack(alignment: .leading, spacing: 8) {
             sectionTitle(icon: model.hasFans ? "fanblades.fill" : "fanblades.slash",
                          title: L("风扇"),
                          trailing: model.hasFans ? L(model.fanMode.title) : L("被动散热"),
                          tint: model.fanMode == .max ? .bRed : .bBlue)
-
             if model.hasFans {
-                VStack(spacing: 0) {
-                    ForEach(Array(model.fans.fans.enumerated()), id: \.element.id) { idx, fan in
-                        fanRow(fan)
-                        if idx < model.fans.fans.count - 1 {
-                            Divider().overlay(Color.bOverlay(0.06)).padding(.leading, 26)
+                HStack(spacing: 6) {
+                    ForEach(model.fans.fans.prefix(2)) { fan in
+                        HStack(spacing: 5) {
+                            Image(systemName: "fanblades").font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(fan.forced ? Color.bOrange : Color.bBlue)
+                            Text(String(format: "%.0f", fan.actualRPM ?? 0))
+                                .font(.bNum(11.5, .semibold)).monospacedDigit().foregroundStyle(Color.bText)
+                            Text(L("RPM")).font(.bNum(9)).foregroundStyle(Color.bText3)
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.bOverlay(0.045)))
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.bOverlay(0.04)))
-
-                Text(L("预设策略"))
-                    .font(.bText(9.5, .medium)).foregroundStyle(Color.bText3)
-                    .padding(.top, 2)
-
-                VStack(spacing: 1) {
+                HStack(spacing: 4) {
                     ForEach(presetItems, id: \.0) { item in
-                        presetRow(mode: item.0, title: item.1, detail: item.2, icon: item.3)
+                        let on = model.fanMode == item.0
+                        Button { model.setFanMode(item.0) } label: {
+                            Text(item.1)
+                                .font(.bText(10, on ? .semibold : .medium))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity).padding(.vertical, 4.5)
+                                .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(on ? Color.bBlue : Color.bOverlay(0.055)))
+                                .foregroundStyle(on ? Color.bOnAccent : Color.bText2)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!model.fanControlAvailable)
+                        .opacity(model.fanControlAvailable ? 1 : 0.5)
                     }
                 }
             } else {
@@ -428,58 +407,6 @@ struct MenuBarPanel: View {
          (.balanced, L("均衡"), L("噪音与温度折中"), "dial.medium.fill"),
          (.performance, L("性能"), L("更早提速，压制温度"), "bolt.fill"),
          (.max, L("全速"), L("恒定 100% 转速"), "hurricane")]
-    }
-
-    private func fanRow(_ fan: FanInfo) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "fanblades")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(fan.forced ? Color.bOrange : Color.bBlue)
-                .frame(width: 18)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(L(fan.name)).font(.bText(11, .medium)).foregroundStyle(Color.bText)
-                Text(fan.forced ? L("固定转速") : L("自动调速"))
-                    .font(.bText(9)).foregroundStyle(fan.forced ? Color.bOrange : Color.bText3)
-            }
-            Spacer(minLength: 6)
-            Text(String(format: "%.0f", fan.actualRPM ?? 0))
-                .font(.bNum(12, .semibold)).monospacedDigit().foregroundStyle(Color.bText)
-            Text(L("RPM")).font(.bNum(9)).foregroundStyle(Color.bText3)
-            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color.bText3)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .contentShape(Rectangle())
-        .contextMenu {
-            Menu(L("修改控制策略…")) {
-                ForEach(presetItems, id: \.0) { item in
-                    Button(item.1) { model.setFanMode(item.0) }
-                }
-            }
-            Button(L("重置为自动控制")) { model.setFanMode(.auto) }
-        }
-    }
-
-    private func presetRow(mode: FanMode, title: String, detail: String, icon: String) -> some View {
-        let on = model.fanMode == mode
-        return Button { model.setFanMode(mode) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(on ? Color.bOrange : Color.bText3)
-                    .frame(width: 16)
-                Text(title).font(.bText(11.5, on ? .semibold : .regular)).foregroundStyle(Color.bText)
-                Text(detail).font(.bText(9)).foregroundStyle(Color.bText3).lineLimit(1)
-                Spacer(minLength: 4)
-                if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.bOrange) }
-            }
-            .padding(.horizontal, 9).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(on ? Color.bOrange.opacity(0.10) : Color.clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!model.fanControlAvailable)
-        .opacity(model.fanControlAvailable ? 1 : 0.55)
     }
 
     private func sectionTitle(icon: String, title: String, trailing: String, tint: Color) -> some View {
@@ -500,11 +427,12 @@ struct MenuBarPanel: View {
 
     private var footer: some View {
         HStack(spacing: 7) {
-            Button(L("打开主窗口")) {
+            Button(L("主窗口")) {
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
             }
             .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: true, compact: true))
+            .help(L("打开主窗口"))
 
             Button {
                 openWindow(id: "about")
@@ -523,10 +451,6 @@ struct MenuBarPanel: View {
             }
             .buttonStyle(CapsuleButtonStyle(tint: .bText2, filled: false, compact: true))
             .help(L("设置"))
-
-            Button(L("恢复自动")) { model.restoreAll() }
-                .buttonStyle(CapsuleButtonStyle(tint: .bText2, filled: false, compact: true))
-                .disabled(!model.helperOnline)
 
             Spacer(minLength: 2)
             Button {
@@ -658,5 +582,26 @@ struct BanlanceShortcuts: AppShortcutsProvider {
             shortTitle: "切换风扇模式",
             systemImageName: "fanblades.fill"
         )
+    }
+}
+
+// MARK: - 毛玻璃背景
+
+struct VisualEffectView: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .popover
+    var blending: NSVisualEffectView.BlendingMode = .behindWindow
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = material
+        v.blendingMode = blending
+        v.state = .active
+        v.isEmphasized = true
+        return v
+    }
+
+    func updateNSView(_ v: NSVisualEffectView, context: Context) {
+        v.material = material
+        v.blendingMode = blending
     }
 }

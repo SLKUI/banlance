@@ -4,7 +4,8 @@ import BanlanceKit
 struct CoolingView: View {
     @EnvironmentObject var model: AppModel
 
-    private var pageKey: String { model.hasFans ? "cooling" : "cooling-nofan" }
+    /// 页面键固定为 "cooling"：无论是否读到风扇，都沿用同一份布局，避免加载完成后布局被重置
+    private let pageKey = "cooling"
     private var specs: [PanelSpec] { Self.specs(hasFans: model.hasFans) }
 
     var body: some View {
@@ -107,7 +108,7 @@ private struct TemperatureCard: View {
                     Pill(text: L("未读到"), color: .bText3, icon: "questionmark")
                 }
             }
-            HStack(alignment: .center, spacing: 26) {
+            HStack(alignment: .top, spacing: 26) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("CPU 温度")).font(.bText(12, .medium)).foregroundStyle(Color.bText3)
                     if let t = model.cpuTemp {
@@ -117,16 +118,27 @@ private struct TemperatureCard: View {
                     }
                     Text(model.cpuTemp == nil ? L("未读到温度传感器") : thermalHint(model.cpuTemp ?? 0))
                         .font(.bText(11.5, .medium)).foregroundStyle(tempHue(model.cpuTemp ?? 0).opacity(0.9))
+                    // 标注取自哪个传感器，解释"大字温度"与下方"关键部件"数值可能不同
+                    if let src = model.cpuTempSource {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sensor.tag.radiowaves.forward").font(.system(size: 9, weight: .semibold))
+                            Text(L("取自 ") + src.name + (src.key.map { " · \($0)" } ?? ""))
+                                .font(.bText(10)).lineLimit(1)
+                        }
+                        .foregroundStyle(Color.bText3.opacity(0.9))
+                        .help(L("CPU 代表温度优先取 CPU 近端传感器 TC0P，读不到时依次回退到封装 / 二极管 / 核心最高值"))
+                    }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    miniTemp("GPU", model.gpuTemp, tint: .bPurple)
-                    miniTemp(L("电池"), model.batteryTemp, tint: .bOrange)
+                    miniTemp("GPU", model.gpuTemp, tint: .bPurple, source: model.gpuTempSource)
+                    miniTemp(L("电池"), model.batteryTemp, tint: .bOrange, source: model.batteryTempSource)
                 }
-                .frame(width: 128)
+                .frame(width: 150)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("CPU 温度走势")).font(.bText(11, .medium)).foregroundStyle(Color.bText3)
                     Sparkline(values: cpuSeries, tint: tempHue(model.cpuTemp ?? 60), lineWidth: 2.4)
-                        .frame(height: 78)
+                        .frame(maxHeight: .infinity)
+                        .frame(minHeight: 78)
                     if let mn = cpuSeries.min(), let mx = cpuSeries.max() {
                         HStack {
                             Text(L("低 ") + TempFmt.text(mn)).font(.bText(10)).foregroundStyle(Color.bText3)
@@ -137,18 +149,22 @@ private struct TemperatureCard: View {
                         Text(L("采样中…")).font(.bText(10)).foregroundStyle(Color.bText3)
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .card()
     }
 
-    private func miniTemp(_ name: String, _ v: Double?, tint: Color) -> some View {
+    private func miniTemp(_ name: String, _ v: Double?, tint: Color, source: SensorReader.Picked?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(name).font(.bText(10.5, .medium)).foregroundStyle(Color.bText3)
             if let v {
                 AnimatedNumber(value: TempFmt.value(v), decimals: 1, size: 22, color: tint, suffix: TempFmt.suffix)
+                if let key = source?.key {
+                    Text(key).font(.bNum(9, .medium)).foregroundStyle(Color.bText3.opacity(0.85))
+                }
             } else {
                 Text(L("未读到")).font(.bText(14, .semibold)).foregroundStyle(Color.bText3)
             }

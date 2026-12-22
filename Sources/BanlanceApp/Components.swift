@@ -115,7 +115,7 @@ struct FanRPMBar: View {
     }
 }
 
-// MARK: - 实时功率分流图
+// MARK: - 实时功率分流图（桑基流动，玻璃质感）
 
 struct PowerFlowView: View {
     let power: PowerSplit
@@ -125,251 +125,129 @@ struct PowerFlowView: View {
     var body: some View {
         Group {
             if power.available {
-                content
+                VStack(alignment: .leading, spacing: 8) {
+                    SankeyFlow(power: power, pluggedIn: pluggedIn)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: max(96, height - 34))
+                    HStack(spacing: 6) {
+                        Circle().fill(pluggedIn ? Color.bBlue : Color.bOrange).frame(width: 5, height: 5)
+                        Text(pluggedIn ? L("差额为转换损耗") : L("电池供电中"))
+                            .font(.bText(10.5)).foregroundStyle(Color.bText3).lineLimit(1)
+                    }
+                }
+                .frame(height: height, alignment: .topLeading)
             } else {
                 VStack(spacing: 8) {
-                    Image(systemName: "bolt.slash")
-                        .font(.system(size: 18, weight: .light))
-                        .foregroundStyle(Color.bText3)
-                    Text(L("需要特权 Helper 才能读取实时功率"))
-                        .font(.bText(11)).foregroundStyle(Color.bText3)
+                    Image(systemName: "bolt.slash").font(.system(size: 18, weight: .light)).foregroundStyle(Color.bText3)
+                    Text(L("需要特权 Helper 才能读取实时功率")).font(.bText(11)).foregroundStyle(Color.bText3)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(height: height)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.bInset))
             }
         }
-        .frame(height: height)
     }
+}
 
-    // MARK: 主视图
+private struct SankeyFlow: View {
+    let power: PowerSplit
+    let pluggedIn: Bool
 
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                if pluggedIn {
-                    metric(title: L("适配器输入"), watts: power.adapterIn, tint: .bBlue, glyph: "powerplug")
-                    chevron
-                    metric(title: L("系统使用"), watts: power.system, tint: .bPurple, glyph: "cpu")
-                    chevron
-                    metric(title: power.battery >= 0 ? L("电池充入") : L("电池放出"),
-                           watts: abs(power.battery),
-                           tint: power.battery >= 0 ? .bGreen : .bOrange,
-                           glyph: "battery.100")
-                } else {
-                    metric(title: L("电池供电"), watts: abs(power.battery), tint: .bOrange, glyph: "battery.75")
-                    chevron
-                    metric(title: L("系统使用"), watts: power.system, tint: .bPurple, glyph: "cpu")
-                    Spacer(minLength: 0)
-                    Text(L("未接电源"))
-                        .font(.bText(10.5, .medium))
-                        .foregroundStyle(Color.bText3)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Capsule().fill(Color.bInset))
+    var body: some View {
+        GeometryReader { g in
+            let w = max(240, g.size.width)
+            let h = max(88, g.size.height)
+            let nodeW: CGFloat = min(104, max(76, w * 0.22))
+            let nodeH: CGFloat = min(70, (h - 12) / 2 - 6)
+            let bandX0: CGFloat = nodeW + 10
+            let bandX1: CGFloat = max(bandX0 + 20, w - nodeW - 12)
+            let leftMid: CGFloat = h / 2
+            let bandH: CGFloat = max(20, h - 30)
+            let sysW = max(power.system, 0)
+            let batW = abs(power.battery)
+            let total = max(sysW + batW, 0.01)
+            let sysRatio = CGFloat(sysW / total)
+            let sysH = max(12, bandH * sysRatio)
+            let batH = max(6, bandH - sysH)
+            let topMid: CGFloat = nodeH / 2 + 2
+            let bottomMid: CGFloat = h - nodeH / 2 - 2
+
+            ZStack(alignment: .topLeading) {
+                Canvas { ctx, _ in
+                    func ribbon(topStart: CGFloat, height hh: CGFloat, topEnd: CGFloat, tint: Color) {
+                        var path = Path()
+                        let c1 = bandX0 + (bandX1 - bandX0) * 0.42
+                        let c2 = bandX0 + (bandX1 - bandX0) * 0.58
+                        path.move(to: CGPoint(x: bandX0, y: topStart))
+                        path.addCurve(to: CGPoint(x: bandX1, y: topEnd),
+                                      control1: CGPoint(x: c1, y: topStart),
+                                      control2: CGPoint(x: c2, y: topEnd))
+                        path.addLine(to: CGPoint(x: bandX1, y: topEnd + hh))
+                        path.addCurve(to: CGPoint(x: bandX0, y: topStart + hh),
+                                      control1: CGPoint(x: c2, y: topEnd + hh),
+                                      control2: CGPoint(x: c1, y: topStart + hh))
+                        path.closeSubpath()
+                        ctx.fill(path, with: .linearGradient(
+                            Gradient(colors: [tint.opacity(0.55), tint.opacity(0.18)]),
+                            startPoint: CGPoint(x: bandX0, y: leftMid),
+                            endPoint: CGPoint(x: bandX1, y: leftMid)))
+                    }
+                    ribbon(topStart: leftMid - bandH / 2, height: sysH, topEnd: topMid - sysH / 2, tint: .bPurple)
+                    if batH > 8 {
+                        ribbon(topStart: leftMid + bandH / 2 - batH, height: batH,
+                               topEnd: bottomMid - batH / 2, tint: .bGreen)
+                    }
                 }
-            }
 
-            balanceBar
+                node(width: nodeW, height: min(96, h - 16),
+                     icon: pluggedIn ? "powerplug.fill" : "battery.75",
+                     tint: pluggedIn ? .bBlue : .bOrange,
+                     value: String(format: "%.1f W", pluggedIn ? power.adapterIn : abs(power.battery)),
+                     caption: pluggedIn ? L("适配器") : L("电池供电"))
+                    .frame(width: nodeW, height: min(96, h - 16))
+                    .offset(y: (h - min(96, h - 16)) / 2)
 
-            HStack(spacing: 6) {
-                Circle().fill(power.battery >= 0 ? Color.bGreen : Color.bOrange).frame(width: 5, height: 5)
-                Text(pluggedIn
-                     ? L("适配器功率 = 系统消耗 + 电池充入，差额来自转换损耗")
-                     : L("电池正在为整机供电，接上电源可降低循环损耗"))
-                    .font(.bText(10.5))
-                    .foregroundStyle(Color.bText3)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
+                node(width: nodeW, height: nodeH, icon: "cpu", tint: .bPurple,
+                     value: String(format: "%.1f W", power.system), caption: L("系统使用"))
+                    .frame(width: nodeW, height: nodeH)
+                    .offset(x: w - nodeW, y: 2)
+
+                node(width: nodeW, height: nodeH,
+                     icon: power.battery >= 0 ? "battery.100" : "battery.25",
+                     tint: power.battery >= 0 ? .bGreen : .bOrange,
+                     value: String(format: "%.1f W", abs(power.battery)),
+                     caption: power.battery >= 0 ? L("电池充入") : L("电池放出"))
+                    .frame(width: nodeW, height: nodeH)
+                    .offset(x: w - nodeW, y: h - nodeH - 2)
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func node(width: CGFloat, height: CGFloat, icon: String, tint: Color,
+                      value: String, caption: String) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
+            Text(value).font(.bNum(13.5, .semibold)).monospacedDigit()
+                .foregroundStyle(Color.bText).lineLimit(1).minimumScaleFactor(0.65)
+            Text(caption).font(.bText(9.5)).foregroundStyle(Color.bText3).lineLimit(1)
+        }
+        .padding(.horizontal, 6).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.bPanel)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(.ultraThinMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
-        )
-    }
-
-    private var chevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(Color.bText3.opacity(0.7))
-    }
-
-    private func metric(title: String, watts: Double, tint: Color, glyph: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 4) {
-                Image(systemName: glyph)
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(tint.opacity(0.9))
-                Text(title)
-                    .font(.bText(10.5, .medium))
-                    .foregroundStyle(Color.bText3)
-                    .lineLimit(1)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(String(format: "%.1f", watts))
-                    .font(.system(size: watts >= 100 ? 22 : 24, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.bText)
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text("W")
-                    .font(.bText(10, .semibold))
-                    .foregroundStyle(Color.bText3)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .fill(tint.opacity(0.10))
         )
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(tint)
-                .frame(width: 2.5)
-                .padding(.vertical, 10)
-                .padding(.leading, 6)
-        }
-        .animation(.easeOut(duration: 0.25), value: watts)
-    }
-
-    /// 一条极简分割条：紫=系统，绿/橙=电池，灰=损耗
-    private var balanceBar: some View {
-        let total = max(power.system + abs(power.battery), 0.1)
-        let sysFrac = min(1, max(0, power.system / total))
-        let battFrac = min(1, max(0, abs(power.battery) / total))
-        let tint: Color = power.battery >= 0 ? .bGreen : .bOrange
-        return VStack(spacing: 6) {
-            GeometryReader { geo in
-                let w = geo.size.width
-                HStack(spacing: 2) {
-                    Capsule().fill(Color.bPurple.opacity(power.system > 0.2 ? 0.85 : 0.12))
-                        .frame(width: max(2, w * sysFrac - 1))
-                    Capsule().fill(tint.opacity(abs(power.battery) > 0.2 ? 0.85 : 0.12))
-                }
-            }
-            .frame(height: 7)
-            .background(Capsule().fill(Color.bInset))
-
-            HStack(spacing: 12) {
-                legendDot(color: .bPurple, text: String(format: L("系统 %.0f%%"), sysFrac * 100))
-                legendDot(color: tint, text: String(format: L("电池 %.0f%%"), battFrac * 100))
-                Spacer(minLength: 0)
-                Text(L("实时估算"))
-                    .font(.bText(9.5))
-                    .foregroundStyle(Color.bText3.opacity(0.7))
-            }
-        }
-        .animation(.easeOut(duration: 0.35), value: power.system)
-        .animation(.easeOut(duration: 0.35), value: power.battery)
-    }
-
-    private func legendDot(color: Color, text: String) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color.opacity(0.9)).frame(width: 5, height: 5)
-            Text(text).font(.bText(10)).foregroundStyle(Color.bText3)
-        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+        )
     }
 }
 
-/// 未接电源时的单向流量：电池 → 系统
-private struct BatteryFlowContext {
-    let left: CGRect
-    let sys: CGRect
-    let phase: Double
-    let watts: Double
-
-    func draw(in ctx: inout GraphicsContext) {
-        let a = CGPoint(x: left.maxX, y: left.midY)
-        let b = CGPoint(x: sys.minX, y: sys.midY)
-        let width: CGFloat = 2.5 + 5.5 * min(1, watts / 60)
-        let dx = b.x - a.x
-        var p = Path()
-        p.move(to: a)
-        p.addCurve(to: b,
-                   control1: CGPoint(x: a.x + dx * 0.45, y: a.y),
-                   control2: CGPoint(x: b.x - dx * 0.35, y: b.y))
-        ctx.stroke(p, with: .color(Color.bOrange.opacity(0.16)), style: StrokeStyle(lineWidth: width + 5, lineCap: .round))
-        let start = CGFloat(phase * 0.5)
-        let seg1 = p.trimmedPath(from: start, to: min(1.0, start + 0.5))
-        let seg2 = p.trimmedPath(from: 0, to: min(1.0, start))
-        ctx.stroke(seg1, with: .color(.bOrange), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [7, 11]))
-        ctx.stroke(seg2, with: .color(.bOrange), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [7, 11]))
-        // 箭头
-        var head = Path()
-        let tip = b
-        head.move(to: CGPoint(x: tip.x - 11, y: tip.y - 7))
-        head.addLine(to: tip)
-        head.addLine(to: CGPoint(x: tip.x - 11, y: tip.y + 7))
-        ctx.stroke(head, with: .color(.bOrange), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-    }
-}
-
-private struct FlowContext {
-    let left: CGRect
-    let sys: CGRect
-    let bat: CGRect
-    let phase: Double
-    let power: PowerSplit
-
-    func draw(in ctx: inout GraphicsContext) {
-        let start = CGPoint(x: left.maxX, y: left.midY)
-        let sysEnd = CGPoint(x: sys.minX, y: sys.midY)
-        let batEnd = CGPoint(x: bat.minX, y: bat.midY)
-        let total = max(abs(power.adapterIn), 1)
-        let sysW = 2.5 + 5.5 * min(1, abs(power.system) / total)
-        let batW = 1.8 + 5.5 * min(1, abs(power.battery) / total)
-        let batColor: Color = power.battery >= 0 ? .bGreen : .bOrange
-
-        curve(&ctx, from: start, to: sysEnd, color: .bPurple, width: sysW)
-        if abs(power.battery) > 0.2 {
-            curve(&ctx, from: start, to: batEnd, color: batColor, width: batW)
-        } else {
-            // 电池无功率流动：画一条静止的虚线
-            var p = Path()
-            p.move(to: start)
-            p.addCurve(to: batEnd, control1: CGPoint(x: start.x + (batEnd.x - start.x) * 0.45, y: start.y),
-                       control2: CGPoint(x: batEnd.x - (batEnd.x - start.x) * 0.35, y: batEnd.y))
-            ctx.stroke(p, with: .color(batColor.opacity(0.22)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 7]))
-        }
-    }
-
-    private func curve(_ ctx: inout GraphicsContext, from a: CGPoint, to b: CGPoint, color: Color, width: CGFloat) {
-        let dx = b.x - a.x
-        let c1 = CGPoint(x: a.x + dx * 0.45, y: a.y)
-        let c2 = CGPoint(x: b.x - dx * 0.35, y: b.y)
-        var p = Path()
-        p.move(to: a)
-        p.addCurve(to: b, control1: c1, control2: c2)
-
-        // 底轨
-        ctx.stroke(p, with: .color(color.opacity(0.16)), style: StrokeStyle(lineWidth: width + 5, lineCap: .round))
-        // 流动虚线（用 trim 实现相位流动）
-        let trimStart = phase * 0.5
-        let trimmed = p.trimmedPath(from: CGFloat(trimStart), to: CGFloat(min(1.0, trimStart + 0.5)))
-        let trimmed2 = p.trimmedPath(from: 0, to: CGFloat(min(1.0, trimStart)))
-        ctx.stroke(trimmed, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [7, 11]))
-        ctx.stroke(trimmed2, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [7, 11]))
-
-        // 箭头
-        let dx2 = b.x - a.x
-        let dir = CGVector(dx: dx2 >= 0 ? 1 : -1, dy: 0.12)
-        let len: CGFloat = 9
-        var arrow = Path()
-        let base = CGPoint(x: b.x - dir.dx * 2, y: b.y - 1)
-        arrow.move(to: CGPoint(x: base.x - len * dir.dx, y: base.y - len * 0.55))
-        arrow.addLine(to: base)
-        arrow.addLine(to: CGPoint(x: base.x - len * dir.dx, y: base.y + len * 0.55))
-        ctx.stroke(arrow, with: .color(color), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-    }
-}
 
 // MARK: - 耗电 App 行
 

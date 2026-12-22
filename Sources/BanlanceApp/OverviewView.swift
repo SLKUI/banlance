@@ -222,32 +222,27 @@ private struct PowerCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(L("实时功率分流"), subtitle: L("适配器输入 = 电池充入（或 − 放出）+ 系统使用"),
+            CardTitle(L("实时功率分流"), subtitle: L("适配器 → 系统与电池"),
                       icon: "bolt.fill", tint: .bBlue) {
                 if model.battery.power.available {
-                    Pill(text: String(format: L("实时 %.1f W"), model.battery.power.adapterIn), color: .bBlue, icon: "waveform.path.ecg")
+                    Pill(text: String(format: "%.1f W", model.battery.power.adapterIn), color: .bBlue, icon: "bolt.fill")
                 }
             }
             PowerFlowView(power: model.battery.power,
                           pluggedIn: model.battery.isPluggedIn && ProcessInfo.processInfo.environment["BANLANCE_SIM_BATTERY"] != "1")
-            HStack(spacing: 16) {
-                legend(color: .bBlue, text: L("适配器") + "\(String(format: " %.1f V", model.battery.adapter.voltage)) × \(String(format: "%.2f A", model.battery.adapter.current))")
-                legend(color: .bGreen, text: L("电池") + "\(String(format: " %+.2f A", model.battery.amperage)) @ \(String(format: "%.2f V", model.battery.voltage))")
+            // 只保留一条电压/电流读数，去掉重复图例
+            HStack(spacing: 5) {
+                Image(systemName: "powerplug").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Color.bBlue)
+                Text(String(format: "%.1f V · %.2f A", model.battery.adapter.voltage, model.battery.adapter.current))
+                    .font(.bNum(11)).monospacedDigit().foregroundStyle(Color.bText2)
                 Spacer()
-                Text(L("数据来自 AppleSmartBattery 功率遥测"))
-                    .font(.bText(10)).foregroundStyle(Color.bText3)
+                Text(L("AppleSmartBattery")).font(.bText(10)).foregroundStyle(Color.bText3)
             }
         }
         .frame(maxWidth: .infinity)
         .card()
     }
 
-    private func legend(color: Color, text: String) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 7, height: 7)
-            Text(text).font(.bText(11, .medium)).foregroundStyle(Color.bText2)
-        }
-    }
 }
 
 // MARK: - 关键指标
@@ -367,7 +362,7 @@ private struct OverviewAppsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            CardTitle(L("耗电 App"), subtitle: L("按 CPU 占用估算"), icon: "chart.bar.fill", tint: .bBlue) {
+            CardTitle(L("耗电 App"), subtitle: L("按耗电量从高到低"), icon: "chart.bar.fill", tint: .bBlue) {
                 Button(L("全部")) { model.page = .apps }
                     .buttonStyle(CapsuleButtonStyle(tint: .bBlue, filled: false, compact: true))
             }
