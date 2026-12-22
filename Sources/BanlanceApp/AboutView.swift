@@ -4,6 +4,7 @@ import BanlanceKit
 
 struct AboutView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ScrollPage {
@@ -43,6 +44,20 @@ struct AboutView: View {
                     Pill(text: L("无订阅"), color: .bBlue, icon: "xmark.circle.fill")
                     Pill(text: L("无内购"), color: .bPurple, icon: "bag.fill")
                     Pill(text: L("数据仅存本机"), color: .bAmber, icon: "lock.fill")
+                }
+                HStack(spacing: 8) {
+                    Button {
+                        openWindow(id: "about")
+                        NSApp.activate(ignoringOtherApps: true)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "info.circle.fill")
+                            Text(L("关于窗口"))
+                        }
+                    }
+                    .buttonStyle(CapsuleButtonStyle(tint: .bOrange, filled: false, compact: true))
+                    Text(L("以独立小窗展示头像、版本与赞助入口"))
+                        .font(.bText(10.5)).foregroundStyle(Color.bText3)
                 }
             }
             Spacer()
@@ -191,7 +206,7 @@ private struct AuthorCard: View {
             if !model.author.thanksNote.isEmpty {
                 HStack(alignment: .top, spacing: 9) {
                     Image(systemName: "cup.and.saucer.fill").font(.system(size: 12)).foregroundStyle(Color.bAmber)
-                    Text(model.author.thanksNote)
+                    Text(L10n.isEnglish ? model.author.thanksNote : SponsorCopy.thanksZh)
                         .font(.bText(12)).foregroundStyle(Color.bText2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -200,7 +215,6 @@ private struct AuthorCard: View {
                 .background(Color.bOverlay(0.04), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             }
 
-            sectionHeader(L("支持项目"), note: L("完全自愿，金额随意"))
             supportLetter
             HStack(alignment: .top, spacing: 26) {
                 overseasGroup
@@ -594,7 +608,13 @@ private struct RuntimeCard: View {
             InfoRow(label: L("芯片"), value: model.profile.chip, color: .bText)
             InfoRow(label: L("系统"), value: model.profile.osVersion, color: .bText)
             InfoRow(label: L("架构"), value: model.profile.arch, color: .bText)
-            InfoRow(label: "Helper", value: model.helperOnline ? L("在线 ") + "v\(model.caps.helperVersion)" : L("未连接"), color: model.helperOnline ? .bGreen : .bOrange)
+            InfoRow(label: "Helper",
+                    value: model.helperOnline
+                        ? (model.caps.helperVersion == BanlanceVersion.app
+                            ? L("在线 ") + "v\(model.caps.helperVersion)"
+                            : L("在线，版本 ") + "\(model.caps.helperVersion) · " + L("建议重新安装"))
+                        : L("未连接"),
+                    color: model.helperOnline ? (model.caps.helperVersion == BanlanceVersion.app ? .bGreen : .bAmber) : .bOrange)
             InfoRow(label: L("SMC 温度传感器"), value: model.sensors.isEmpty ? L("未读到") : Lf("%d 个", model.sensors.count), color: .bTeal)
             InfoRow(label: L("风扇"), value: model.fans.fans.isEmpty ? L("未读到") : Lf("%d 把", model.fans.fans.count), color: .bBlue)
         }

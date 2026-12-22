@@ -40,7 +40,7 @@ enum AppPage: String, CaseIterable, Identifiable {
 }
 
 struct PowerAppRow: Identifiable {
-    var id: String { name }
+    var id: String { "\(name)#\(pids.first ?? 0)" }
     var name: String
     var cpu: Double
     var share: Double
@@ -92,10 +92,18 @@ final class AppModel: ObservableObject {
     @Published var helperOnline = false
     @Published var helperPresent = false
     @Published var helperBusy = false
+    /// 正在下发中的风扇模式：轮询回来时不要用它覆盖乐观 UI
+    @Published var pendingFanMode: FanMode? = nil
     @Published var helperMessage: String? = nil
 
     // 配置与数据
-    @Published var settings = AppSettings()
+    @Published var settings = AppSettings() {
+        didSet {
+            TempFmt.resolved = TempFmt.resolve(settings.tempUnit)
+            let hidden = settings.hideDockIcon
+            if AppDelegate.hideDockIcon != hidden { AppDelegate.applyDockVisibility(hidden: hidden) }
+        }
+    }
     @Published var author = AuthorInfo()
     /// 机型自适应：是否有可控风扇 / 是否有电池（台式机、无风扇机型自动隐藏对应板块）
     var hasFans: Bool { !fans.fans.isEmpty }
@@ -105,6 +113,8 @@ final class AppModel: ObservableObject {
     @Published var history: [HistorySample] = []
     @Published var liveSamples: [LivePoint] = []
     @Published var powerApps: [PowerAppRow] = []
+    /// 进程维度排行（不按应用合并），最多保留 40 条
+    @Published var powerProcesses: [PowerAppRow] = []
     @Published var powerSampledAt: Date? = nil
 
     // 界面瞬时状态
@@ -115,7 +125,7 @@ final class AppModel: ObservableObject {
     @Published var telemetryStatus: String = ""
     @Published var telemetryPreview: String = ""
 
-    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+    let version = BanlanceVersion.app
     let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "一"
 
     private let settingsStore = SettingsStore()
@@ -154,6 +164,13 @@ final class AppModel: ObservableObject {
     }
 
     var percent: Double { battery.percent }
+
+    /// 当前温度单位（用于设置页与菜单栏手动切换）
+    var tempUnit: TempUnitOption { TempFmt.resolved }
+    func setTempUnit(_ u: TempUnitOption) {
+        updateSettings { $0.tempUnit = u.rawValue }
+        TempFmt.resolved = TempFmt.resolve(u.rawValue)
+    }
     var limit: Int { helperState.chargeLimit }
     var fanMode: FanMode { helperOnline ? helperState.fanMode : .auto }
     var chargeReasonText: String { Lt(helperState.chargeReason.rawValue) }
@@ -235,12 +252,14 @@ final class AppModel: ObservableObject {
     // 用真实硬件读数渲染当前页面，并把主窗口内容以位图方式写出（验收截图用；不依赖屏幕录制权限）。
 
     private func maybeRunSnapshot() {
+        FileLogger.shared.log("snapshot: 进入 maybeRunSnapshot")
         guard let idx = CommandLine.arguments.firstIndex(of: "--snapshot"), idx + 1 < CommandLine.arguments.count else { return }
         let path = CommandLine.arguments[idx + 1]
         if let pi = CommandLine.arguments.firstIndex(of: "--page"), pi + 1 < CommandLine.arguments.count,
            let p = AppPage(rawValue: CommandLine.arguments[pi + 1]) {
             page = p
         }
+        FileLogger.shared.log("snapshot: 参数解析完成 page=\(page.rawValue)")
         let dir = (path as NSString).deletingLastPathComponent
         if !dir.isEmpty { try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true) }
         // 先读取几轮真实采样，让趋势图有可见数据
@@ -264,7 +283,11 @@ final class AppModel: ObservableObject {
     }
 
     private func captureMainWindow(to path: String) {
-        guard let win = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil && $0.frame.width > 600 }),
+        FileLogger.shared.log("snapshot: capture 开始，windows=\(NSApp.windows.count)")
+        NSApp.windows.filter { $0.contentView != nil && $0.frame.width > 600 }.forEach { $0.orderFrontRegardless() }
+        // 取面积最大的窗口（主窗口），并强制置前：accessory 模式下窗口可能未标记为 visible
+        let candidates = NSApp.windows.filter { $0.contentView != nil && $0.frame.width > 600 }
+        guard let win = candidates.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
               let view = win.contentView else {
             FileLogger.shared.log("snapshot 失败：未找到主窗口 → \(path)")
             return
@@ -432,11 +455,14 @@ final class AppModel: ObservableObject {
     }
 
     private func apply(_ resp: HelperResponse) {
-        if let st = resp.state { helperState = st }
-        if let b = resp.battery { battery = b }
-        if let f = resp.fans { fans = f }
-        if let s = resp.sensors { sensors = s }
-        if let c = resp.capabilities { caps = c }
+        if var st = resp.state {
+            if let pending = pendingFanMode, st.fanMode != pending { st.fanMode = pending }
+            if st != helperState { helperState = st }
+        }
+        if let b = resp.battery, b != battery { battery = b }
+        if let f = resp.fans, f != fans { fans = f }
+        if let s = resp.sensors, s != sensors { sensors = s }
+        if let c = resp.capabilities, c != caps { caps = c }
         recomputeTemps()
         appendLiveSample()
     }
@@ -448,7 +474,12 @@ final class AppModel: ObservableObject {
         smcAvailable = !sensors.isEmpty || !fans.fans.isEmpty
     }
 
+    private var sampleTick = 0
+
     private func appendLiveSample() {
+        sampleTick += 1
+        // 趋势图不需要每个采样点：每 2 个采样记 1 点，减少图表重绘与内存增长
+        if sampleTick % 2 == 0 { return }
         let lp = LivePoint(
             date: Date(),
             cpu: cpuTemp,
@@ -483,48 +514,77 @@ final class AppModel: ObservableObject {
         _ = send(req, successToast: nil)
     }
 
-    private func send(_ req: HelperRequest, successToast: String? = nil) -> HelperResponse? {
+    /// 异步下发命令：网络与 SMC 写入都在后台线程，主线程只负责应用结果，避免界面卡住。
+    @discardableResult
+    private func send(_ req: HelperRequest, successToast: String? = nil,
+                      completion: ((HelperResponse?) -> Void)? = nil) -> HelperResponse? {
         guard helperOnline, let c = client else {
             showToast(L("特权 Helper 未连接，当前为只读模式。请先在「设置」中安装 Helper。"), error: true)
+            completion?(nil)
             return nil
         }
-        let resp = c.send(req, timeout: 6)
-        guard let resp else {
-            showToast(L("与 Helper 通讯失败"), error: true)
-            return nil
+        helperBusy = true
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let resp = c.send(req, timeout: 6)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.helperBusy = false
+                self.refreshTelemetryState()
+                if let resp {
+                    if resp.ok {
+                        if let st = resp.state { self.helperState = st }
+                        if let b = resp.battery { self.battery = b }
+                        if let f = resp.fans { self.fans = f }
+                        if let successToast { self.showToast(successToast) }
+                        else if let msg = resp.message, !msg.isEmpty { self.showToast(msg) }
+                    } else {
+                        if let st = resp.state { self.helperState = st }
+                        self.showToast(resp.error ?? L("操作失败"), error: true)
+                    }
+                } else {
+                    self.helperOnline = false
+                    self.showToast(L("与 Helper 通讯失败"), error: true)
+                }
+                completion?(resp)
+                if resp?.ok != true { self.poll(force: true) }
+            }
         }
-        refreshTelemetryState()
-        if resp.ok {
-            if let successToast { showToast(successToast) } else if let msg = resp.message, !msg.isEmpty { showToast(msg) }
-        } else {
-            showToast(resp.error ?? L("操作失败"), error: true)
-        }
-        return resp
+        return nil
     }
 
-    private func send(_ build: (inout HelperRequest) -> Void, successToast: String? = nil) -> HelperResponse? {
+    @discardableResult
+    private func send(_ build: @escaping (inout HelperRequest) -> Void, successToast: String? = nil,
+                      completion: ((HelperResponse?) -> Void)? = nil) -> HelperResponse? {
         guard helperOnline, let c = client else {
             showToast(L("特权 Helper 未连接，当前为只读模式。请先在「设置」中安装 Helper。"), error: true)
+            completion?(nil)
             return nil
         }
         var req = HelperRequest(token: c.token, command: "snapshot")
         build(&req)
-        let resp = c.send(req, timeout: 6)
-        guard let resp else {
-            helperOnline = false
-            showToast(L("Helper 无响应，请检查是否被卸载或未启动。"), error: true)
-            return nil
+        helperBusy = true
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let resp = c.send(req, timeout: 6)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.helperBusy = false
+                if let resp, resp.ok {
+                    self.apply(resp)
+                    if let msg = successToast ?? resp.message { self.showToast(msg) }
+                } else if let resp {
+                    if let st = resp.state { self.helperState = st }
+                    if let b = resp.battery { self.battery = b }
+                    if let f = resp.fans { self.fans = f }
+                    self.showToast(resp.error ?? L("操作失败"), error: true)
+                    self.poll(force: true)
+                } else {
+                    self.helperOnline = false
+                    self.showToast(L("Helper 无响应，请检查是否被卸载或未启动。"), error: true)
+                }
+                completion?(resp)
+            }
         }
-        if resp.ok {
-            apply(resp)
-            if let msg = successToast ?? resp.message { showToast(msg) }
-        } else {
-            if let st = resp.state { helperState = st }
-            if let b = resp.battery { battery = b }
-            if let f = resp.fans { fans = f }
-            showToast(resp.error ?? L("操作失败"), error: true)
-        }
-        return resp
+        return nil
     }
 
     func setChargeLimit(_ value: Int) {
@@ -549,7 +609,15 @@ final class AppModel: ObservableObject {
     }
 
     func setFanMode(_ mode: FanMode) {
-        send({ $0.command = "setFanMode"; $0.mode = mode.rawValue })
+        // 乐观更新：按钮立刻亮起，后台再下发；失败才回滚，避免「点了几秒才有反应」。
+        let previous = helperState.fanMode
+        helperState.fanMode = mode
+        pendingFanMode = mode
+        send({ $0.command = "setFanMode"; $0.mode = mode.rawValue }) { [weak self] resp in
+            guard let self else { return }
+            self.pendingFanMode = nil
+            if resp?.ok != true { self.helperState.fanMode = previous }
+        }
     }
 
     func setTempSource(_ key: String?) {
@@ -1156,31 +1224,59 @@ I spent years as a sales manager leading teams; now I build my own products with
 
     func refreshPowerApps() {
         DispatchQueue.global(qos: .utility).async {
-            let items = PowerAppSampler.sample()
+            let coreCap = Double(ProcessInfo.processInfo.activeProcessorCount) * 100
+            // top 偶发给出离谱数值（某系统守护进程计数器回绕），这里按物理核数封顶，避免 2 亿 % 这类脏数据
+            let items = PowerAppSampler.sample().map { (pid: $0.pid, command: $0.command,
+                                                       cpu: min(max($0.cpu, 0), coreCap)) }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 var grouped: [String: PowerAppRow] = [:]
+                var procs: [PowerAppRow] = []
+                var seenPIDs = Set<Int32>()
                 let ownPID = ProcessInfo.processInfo.processIdentifier
+
                 for it in items {
                     let pid = Int32(it.pid)
-                    if pid == ownPID { continue }
+                    if pid == ownPID || !seenPIDs.insert(pid).inserted { continue }
                     let app = NSRunningApplication(processIdentifier: pid)
-                    var name = app?.localizedName ?? it.command.split(separator: "/").last.map(String.init) ?? it.command
-                    if name.count > 26 { name = String(name.prefix(26)) + "…" }
-                    if var existing = grouped[name] {
-                        existing.cpu += it.cpu
-                        existing.pids.append(pid)
-                        grouped[name] = existing
+                    let bundleID = app?.bundleIdentifier
+                    // 只把 /Applications、/System/Applications、~/Applications 下的真实 .app 算作「App」
+                    let isRealApp: Bool = {
+                        guard let url = app?.bundleURL, url.pathExtension == "app", app?.localizedName != nil else { return false }
+                        let p = url.path
+                        if p.hasPrefix("/Applications/") || p.hasPrefix("/System/Applications/") { return true }
+                        let home = (NSHomeDirectory() as NSString).appendingPathComponent("Applications")
+                        return p.hasPrefix(home + "/")
+                    }()
+                    let rawName = it.command.split(separator: "/").last.map(String.init) ?? it.command
+
+                    if isRealApp {
+                        // App 榜：只收真正的 .app（有 bundle 的进程），并按 App 合并所有子进程
+                        let name = app?.localizedName ?? bundleID ?? rawName
+                        if var existing = grouped[name] {
+                            existing.cpu += it.cpu
+                            existing.pids.append(pid)
+                            grouped[name] = existing
+                        } else {
+                            grouped[name] = PowerAppRow(name: name, cpu: it.cpu, share: 0, icon: app?.icon, pids: [pid])
+                        }
                     } else {
-                        grouped[name] = PowerAppRow(name: name, cpu: it.cpu, share: 0, icon: app?.icon, pids: [pid])
+                        // 进程榜：只收系统守护进程/命令行工具，不把 App 的子进程混进来
+                        // 进程名优先用完整可执行名（top 会把 COMMAND 截断到 15 字符）
+                        let fullName = app?.localizedName ?? rawName
+                        let name = fullName
+                        procs.append(PowerAppRow(name: name, cpu: it.cpu, share: 0,
+                                                 icon: nil, pids: [pid]))
                     }
                 }
+
                 let rows = grouped.values.sorted { $0.cpu > $1.cpu }
                 let total = max(rows.reduce(0) { $0 + $1.cpu }, 0.01)
-                let top = rows.prefix(8).map { r -> PowerAppRow in
-                    var c = r; c.share = r.cpu / total; return c
-                }
-                self.powerApps = Array(top)
+                self.powerApps = rows.prefix(40).map { r in var c = r; c.share = r.cpu / total; return c }
+
+                procs.sort { $0.cpu > $1.cpu }
+                let procTotal = max(procs.reduce(0) { $0 + $1.cpu }, 0.01)
+                self.powerProcesses = procs.prefix(40).map { r in var c = r; c.share = r.cpu / procTotal; return c }
                 self.powerSampledAt = Date()
             }
         }

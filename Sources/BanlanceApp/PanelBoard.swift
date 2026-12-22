@@ -3,29 +3,50 @@ import BanlanceKit
 
 // MARK: - 面板规格
 
-/// 一个可拖拽、可调宽高、可增删的仪表盘面板。
+/// 一个可自由拖拽、自由缩放的仪表盘面板。
 struct PanelSpec: Identifiable {
     let id: String
     let title: String
     let subtitle: String
     let icon: String
     let tint: Color
-    /// 默认占几列：1 = 半宽，2 = 整行
+    /// 兼容旧字段：1 = 半宽，2 = 整行（仅用于首次默认摆放）
     let defaultSpan: Int
     let defaultVisible: Bool
+    var defaultHeight: CGFloat = 300
     let content: () -> AnyView
 }
 
-/// 单个面板在当前页的位置与尺寸。
-struct PanelPlacement: Codable, Equatable {
+/// 面板在画布上的绝对位置与尺寸（单位：point，x/y 为左上角）
+struct PanelPlacement: Codable, Equatable, Identifiable {
     var id: String
-    var span: Int              // 1 / 2
-    var height: Double?        // 手动指定的最小高度（nil = 自适应内容）
+    var x: Double
+    var y: Double
+    var w: Double
+    var h: Double
+
+    init(id: String, x: Double = 0, y: Double = 0, w: Double = 0, h: Double = 0) {
+        self.id = id; self.x = x; self.y = y; self.w = w; self.h = h
+    }
+
+    // 兼容旧版 panels.json（span / height / 没有坐标）
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        x = (try? c.decode(Double.self, forKey: .x)) ?? -1
+        y = (try? c.decode(Double.self, forKey: .y)) ?? -1
+        w = (try? c.decode(Double.self, forKey: .w)) ?? 0
+        h = (try? c.decode(Double.self, forKey: .h)) ?? 0
+    }
+
+    var isPlaced: Bool { x >= 0 && y >= 0 && w > 0 && h > 0 }
 }
 
 struct PanelPageState: Codable {
     var placements: [PanelPlacement] = []
-    var removed: [String] = []      // 用户主动移除的内置面板，不会被自动补回
+    var removed: [String] = []
+    /// 记录布局时的画布宽度，窗口变化时按比例适配
+    var canvasWidth: Double = 0
 }
 
 // MARK: - 持久化
@@ -36,6 +57,7 @@ final class PanelStore: ObservableObject {
     @Published private(set) var pages: [String: PanelPageState] = [:]
 
     private var loaded = false
+    private var persistWork: DispatchWorkItem?
     private let fileURL = AppPaths.appSupport.appendingPathComponent("panels.json")
 
     private func loadIfNeeded() {
@@ -46,72 +68,116 @@ final class PanelStore: ObservableObject {
         pages = decoded
     }
 
-    private func persist() {
+    /// 拖拽时高频调用：合并写盘，避免每次鼠标移动都落盘
+    private func schedulePersist() {
+        persistWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.persistNow() }
+        persistWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    private func persistNow() {
         guard let data = try? JSONEncoder().encode(pages) else { return }
         try? FileManager.default.createDirectory(at: AppPaths.appSupport, withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
     }
 
-    /// 读取某页的布局，并把新增的内置面板补到末尾。
-    func placements(page: String, specs: [PanelSpec]) -> [PanelPlacement] {
+    // MARK: 读取
+
+    /// 读取某页布局；首次使用或新增面板时，按两列流式排布生成初始坐标。
+    @discardableResult
+    func ensure(page: String, specs: [PanelSpec], canvasWidth: CGFloat) -> [PanelPlacement] {
         loadIfNeeded()
         var st = pages[page] ?? PanelPageState(placements: [], removed: [])
         let known = Set(specs.map { $0.id })
         st.placements = st.placements.filter { known.contains($0.id) }
+        // 旧布局如果没记录画布宽度，用当前宽度
+        if st.canvasWidth <= 0 { st.canvasWidth = Double(max(320, canvasWidth)) }
+
+        let usableWidth = CGFloat(max(320, canvasWidth))
+        let gap: CGFloat = 18
+        let halfW = (usableWidth - gap) / 2
+
+        // 已有坐标的面板按比例缩放到当前宽度
+        if st.canvasWidth > 0, abs(CGFloat(st.canvasWidth) - usableWidth) > 1 {
+            let scale = usableWidth / CGFloat(st.canvasWidth)
+            for i in st.placements.indices where st.placements[i].isPlaced {
+                st.placements[i].x *= Double(scale)
+                st.placements[i].w *= Double(scale)
+            }
+            st.canvasWidth = Double(usableWidth)
+        }
+
         for s in specs where s.defaultVisible
             && !st.removed.contains(s.id)
             && !st.placements.contains(where: { $0.id == s.id }) {
-            st.placements.append(PanelPlacement(id: s.id, span: s.defaultSpan, height: nil))
+            st.placements.append(PanelPlacement(id: s.id))
         }
-        // 只有当记录里没有该页时才写入默认布局，避免首次渲染就污染文件
-        if pages[page] == nil {
+
+        // 给未摆放的面板安排位置：两列瀑布堆叠，避免相互遮挡
+        var placedBottom: [CGFloat] = [0, 0]
+        for p in st.placements where p.isPlaced {
+            let bottom = CGFloat(p.y + p.h)
+            let col = CGFloat(p.x) >= halfW ? 1 : 0
+            placedBottom[col] = max(placedBottom[col], bottom)
+        }
+        for i in st.placements.indices where !st.placements[i].isPlaced {
+            let spec = specs.first(where: { $0.id == st.placements[i].id })
+            let spanLegacy = spec?.defaultSpan ?? 1
+            let height = Double(spec?.defaultHeight ?? 300)
+            let width = spanLegacy >= 2 ? Double(usableWidth) : Double(halfW)
+            let col = spanLegacy >= 2 ? 0 : (placedBottom[0] <= placedBottom[1] ? 0 : 1)
+            let y = spanLegacy >= 2 ? max(placedBottom[0], placedBottom[1]) : placedBottom[col]
+            let x = spanLegacy >= 2 ? 0 : (col == 0 ? 0 : Double(halfW + gap))
+            st.placements[i].x = Double(x)
+            st.placements[i].y = Double(y)
+            st.placements[i].w = width
+            st.placements[i].h = height
+            if spanLegacy >= 2 {
+                placedBottom[0] = y + height + gap
+                placedBottom[1] = y + height + gap
+            } else {
+                placedBottom[col] = y + height + gap
+            }
+        }
+
+        if pages[page] == nil || pages[page]!.placements != st.placements {
             pages[page] = st
-            persist()
+            schedulePersist()
         }
         return st.placements
     }
 
     func hidden(page: String, specs: [PanelSpec]) -> [PanelSpec] {
-        let visible = placements(page: page, specs: specs).map { $0.id }
-        return specs.filter { !visible.contains($0.id) }
+        loadIfNeeded()
+        let st = pages[page] ?? PanelPageState()
+        let visible = st.placements.map { $0.id }
+        return specs.filter { !visible.contains($0.id) && !st.removed.contains($0.id) }
     }
 
-    func setSpan(page: String, id: String, span: Int) {
+    // MARK: 编辑
+
+    /// 提交新的位置与尺寸（拖拽结束时调用）
+    func setFrame(page: String, id: String, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat) {
         loadIfNeeded()
         guard var st = pages[page], let i = st.placements.firstIndex(where: { $0.id == id }) else { return }
-        st.placements[i].span = span
+        st.placements[i].x = Double(max(0, x))
+        st.placements[i].y = Double(max(0, y))
+        st.placements[i].w = Double(w)
+        st.placements[i].h = Double(h)
         pages[page] = st
-        persist()
+        schedulePersist()
     }
 
-    func setHeight(page: String, id: String, height: Double?) {
+    func add(page: String, id: String) {
         loadIfNeeded()
-        guard var st = pages[page], let i = st.placements.firstIndex(where: { $0.id == id }) else { return }
-        st.placements[i].height = height
-        pages[page] = st
-        persist()
-    }
-
-    func move(page: String, from: String, to: String) {
-        loadIfNeeded()
-        guard var st = pages[page],
-              let fromIdx = st.placements.firstIndex(where: { $0.id == from }),
-              let toIdx = st.placements.firstIndex(where: { $0.id == to }), from != to else { return }
-        let item = st.placements.remove(at: fromIdx)
-        st.placements.insert(item, at: min(toIdx, st.placements.count))
-        pages[page] = st
-        persist()
-    }
-
-    func add(page: String, id: String, defaultSpan: Int) {
-        loadIfNeeded()
-        var st = pages[page] ?? PanelPageState(placements: [], removed: [])
+        var st = pages[page] ?? PanelPageState()
         st.removed.removeAll { $0 == id }
         if !st.placements.contains(where: { $0.id == id }) {
-            st.placements.append(PanelPlacement(id: id, span: defaultSpan, height: nil))
+            st.placements.append(PanelPlacement(id: id))
         }
         pages[page] = st
-        persist()
+        schedulePersist()
     }
 
     func remove(page: String, id: String) {
@@ -120,20 +186,17 @@ final class PanelStore: ObservableObject {
         st.placements.removeAll { $0.id == id }
         if !st.removed.contains(id) { st.removed.append(id) }
         pages[page] = st
-        persist()
+        schedulePersist()
     }
 
-    func reset(page: String, specs: [PanelSpec]) {
+    func reset(page: String, specs: [PanelSpec], canvasWidth: CGFloat) {
         loadIfNeeded()
-        pages[page] = PanelPageState(
-            placements: specs.filter { $0.defaultVisible }.map { PanelPlacement(id: $0.id, span: $0.defaultSpan, height: nil) },
-            removed: []
-        )
-        persist()
+        pages[page] = PanelPageState(placements: [], removed: [], canvasWidth: Double(max(320, canvasWidth)))
+        _ = ensure(page: page, specs: specs, canvasWidth: canvasWidth)
     }
 }
 
-// MARK: - 关闭卡片自身底色（由面板容器统一绘制，便于整格撑满与改高）
+// MARK: - 关闭卡片自身底色（由面板容器统一绘制，效果更整）
 
 private struct SuppressCardChromeKey: EnvironmentKey {
     static let defaultValue = false
@@ -146,196 +209,177 @@ extension EnvironmentValues {
     }
 }
 
-// MARK: - 高度测量
-
-private struct PanelHeightKey: PreferenceKey {
-    static let defaultValue: [String: CGFloat] = [:]
-    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
-        value.merge(nextValue()) { _, new in new }
-    }
-}
-
-// MARK: - 面板板
+// MARK: - 自由画布
 
 struct PanelBoard: View {
     let page: String
     let specs: [PanelSpec]
-    /// 面板之间的间距
-    var spacing: CGFloat = 18
+    var gap: CGFloat = 18
 
     @ObservedObject private var store = PanelStore.shared
-    @State private var measured: [String: CGFloat] = [:]
+    @State private var list: [PanelPlacement] = []
+    @State private var canvasWidth: CGFloat = 0
 
     var body: some View {
-        let list = store.placements(page: page, specs: specs)
-        let rows = Self.rows(list)
-        VStack(spacing: spacing) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                let rowHeight = max(row.compactMap { max(measured[$0.id] ?? 0, CGFloat($0.height ?? 0)) }.max() ?? 0, 120)
-                HStack(alignment: .top, spacing: spacing) {
-                    ForEach(row, id: \.id) { p in
-                        if let spec = specs.first(where: { $0.id == p.id }) {
-                            PanelCell(page: page, spec: spec, placement: p, rowHeight: rowHeight, store: store)
-                                .frame(maxWidth: .infinity)
-                        }
+        GeometryReader { proxy in
+            let width = max(320, proxy.size.width)
+            let needed = list.map { CGFloat($0.y + $0.h) }.max() ?? 320
+            ZStack(alignment: .topLeading) {
+                ForEach(list) { p in
+                    if let spec = specs.first(where: { $0.id == p.id }) {
+                        FreePanel(page: page, spec: spec, placement: p,
+                                  canvasWidth: width,
+                                  canvasHeight: max(needed + gap, 420),
+                                  store: store)
+                            .frame(width: CGFloat(p.w), height: CGFloat(p.h))
                     }
                 }
             }
+            .frame(width: width, height: max(needed + gap, 420), alignment: .topLeading)
+            .onAppear { refresh(width: width) }
+            .onChange(of: width) { w in refresh(width: w) }
         }
-        .onPreferenceChange(PanelHeightKey.self) { measured = $0 }
+        .frame(height: canvasHeight)
     }
 
-    /// 贪心排布：整行面板独占一行，两个半宽面板并排。
-    static func rows(_ list: [PanelPlacement]) -> [[PanelPlacement]] {
-        var out: [[PanelPlacement]] = []
-        var i = 0
-        while i < list.count {
-            let cur = list[i]
-            if cur.span >= 2 {
-                out.append([cur]); i += 1
-            } else if i + 1 < list.count, list[i + 1].span == 1 {
-                out.append([cur, list[i + 1]]); i += 2
-            } else {
-                out.append([cur]); i += 1
-            }
-        }
-        return out
+    /// 只在尺寸变化 / 数据变更时重算并落盘，避免布局函数在每帧里写 @Published 造成循环刷新
+    private func refresh(width: CGFloat) {
+        canvasWidth = width
+        list = store.ensure(page: page, specs: specs, canvasWidth: width)
+    }
+
+    private var canvasHeight: CGFloat {
+        let needed = list.map { CGFloat($0.y + $0.h) }.max() ?? 320
+        return max(needed + gap, 420)
     }
 }
 
-// MARK: - 单个面板
+// MARK: - 单个自由面板
 
-private struct PanelCell: View {
+private struct FreePanel: View {
     let page: String
     let spec: PanelSpec
     let placement: PanelPlacement
-    let rowHeight: CGFloat
+    let canvasWidth: CGFloat
+    let canvasHeight: CGFloat
     @ObservedObject var store: PanelStore
 
     @State private var hovered = false
-    @State private var dragHeight: CGFloat? = nil
+    @State private var dragOrigin: CGPoint? = nil
+    @State private var livePos: CGPoint = .zero
+    @State private var liveSize: CGSize? = nil
+    @State private var dragging = false
 
-    private var cellHeight: CGFloat {
-        max(dragHeight ?? CGFloat(placement.height ?? 0), max(rowHeight, 120))
+    private var pos: CGPoint {
+        if dragOrigin != nil { return livePos }
+        return CGPoint(x: placement.x, y: placement.y)
     }
+
+    private var size: CGSize {
+        liveSize ?? CGSize(width: placement.w, height: placement.h)
+    }
+
+    private let minW: CGFloat = 320
+    private let minH: CGFloat = 168
 
     var body: some View {
         spec.content()
             .environment(\.suppressCardChrome, true)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
             .background(
-                GeometryReader { g in
-                    Color.clear.preference(key: PanelHeightKey.self, value: [placement.id: g.size.height])
-                }
-            )
-            .frame(height: cellHeight, alignment: .top)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(LinearGradient(colors: [.bCardTop, .bCardBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
             )
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.bOverlay(hovered ? 0.16 : 0.09), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.bOverlay(hovered || dragging ? 0.18 : 0.08), lineWidth: 1)
             )
-            .shadow(color: .black.opacity(0.18), radius: 16, x: 0, y: 8)
-            .overlay(alignment: .bottomTrailing) { controlBar }
+            .shadow(color: .black.opacity(dragging ? 0.35 : 0.16), radius: dragging ? 24 : 14, x: 0, y: dragging ? 12 : 6)
+            .overlay(alignment: .topTrailing) { chrome }
+            .overlay(alignment: .bottomTrailing) { resizeCorner }
             .onHover { hovered = $0 }
-            .animation(.easeInOut(duration: 0.15), value: hovered)
+            .offset(x: pos.x, y: pos.y)
+            .zIndex(dragging ? 10 : 0)
+            .animation(.easeOut(duration: 0.16), value: hovered)
+            .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.86), value: placement.x)
     }
 
-    // 右下角控制条：拖动排序 / 切换宽窄 / 移除 / 拖拽改高度
-    private var controlBar: some View {
-        HStack(spacing: 4) {
-            dragHandle
-            widthToggle
-            removeButton
-            resizeGrip
-        }
-        .padding(.horizontal, 5)
-        .padding(.vertical, 3)
-        .background(Color.bOverlay(0.07), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.bOverlay(0.09), lineWidth: 1))
-        .opacity(hovered ? 1 : 0)
-        .padding(10)
-        .onDrop(of: [.text], delegate: PanelDropDelegate(page: page, target: placement.id, store: store))
-    }
+    // MARK: 顶部悬停工具条（拖动 / 移除）
 
-    private var dragHandle: some View {
-        Image(systemName: "line.3.horizontal")
-            .font(.system(size: 9.5, weight: .semibold))
-            .foregroundStyle(Color.bText3)
-            .frame(width: 20, height: 18)
-            .contentShape(Rectangle())
-            .help(L("拖动排序"))
-            .onDrag { NSItemProvider(object: placement.id as NSString) }
-    }
-
-    private var widthToggle: some View {
-        Button {
-            store.setSpan(page: page, id: placement.id, span: placement.span == 1 ? 2 : 1)
-        } label: {
-            Image(systemName: placement.span == 1 ? "rectangle.split.2x1" : "rectangle.split.1x2")
+    private var chrome: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "hand.draw.fill")
                 .font(.system(size: 9.5, weight: .semibold))
                 .foregroundStyle(Color.bText3)
-                .frame(width: 20, height: 18)
+                .frame(width: 22, height: 20)
+                .contentShape(Rectangle())
+                .help(L("按住拖动卡片，可放到任意位置"))
+                .gesture(dragGesture)
+
+            Button { store.remove(page: page, id: placement.id) } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Color.bText3)
+                    .frame(width: 22, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L("移除面板"))
         }
-        .buttonStyle(.plain)
-        .help(placement.span == 1 ? L("改为整行宽度") : L("改为半宽"))
+        .padding(.horizontal, 4)
+        .padding(.vertical, 3)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.bOverlay(0.10), lineWidth: 1))
+        .opacity(hovered ? 1 : 0)
+        .padding(8)
+        .animation(.easeOut(duration: 0.15), value: hovered)
     }
 
-    private var removeButton: some View {
-        Button {
-            store.remove(page: page, id: placement.id)
-        } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color.bText3)
-                .frame(width: 20, height: 18)
-        }
-        .buttonStyle(.plain)
-        .help(L("移除面板"))
+    private var dragGesture: some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { v in
+                if dragOrigin == nil {
+                    dragOrigin = CGPoint(x: placement.x, y: placement.y)
+                    livePos = dragOrigin!
+                    dragging = true
+                }
+                let nx = min(max(0, dragOrigin!.x + v.translation.width), max(0, canvasWidth - size.width))
+                let ny = min(max(0, dragOrigin!.y + v.translation.height), max(0, canvasHeight - 40))
+                livePos = CGPoint(x: nx, y: ny)
+            }
+            .onEnded { _ in
+                store.setFrame(page: page, id: placement.id, x: livePos.x, y: livePos.y, w: size.width, h: size.height)
+                dragOrigin = nil
+                dragging = false
+            }
     }
 
-    // 右下角：拖拽调高度
-    private var resizeGrip: some View {
+    // MARK: 右下角自由缩放（像窗口一样拖拽）
+
+    private var resizeCorner: some View {
         Image(systemName: "arrow.up.left.and.arrow.down.right")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(Color.bText3)
-            .frame(width: 24, height: 20)
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(hovered ? Color.bText2 : Color.bText3.opacity(0.5))
+            .frame(width: 26, height: 24)
             .contentShape(Rectangle())
-            .help(L("拖动调整高度"))
+            .help(L("拖动可自由调整宽高"))
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { v in
-                        dragHeight = max(120, cellHeight + v.translation.height)
+                        let base = liveSize ?? CGSize(width: placement.w, height: placement.h)
+                        let w = min(max(minW, base.width + v.translation.width), max(minW, canvasWidth - pos.x))
+                        let h = max(minH, base.height + v.translation.height)
+                        liveSize = CGSize(width: w, height: h)
                     }
-                    .onEnded { v in
-                        let target = max(120, cellHeight + v.translation.height)
-                        dragHeight = nil
-                        store.setHeight(page: page, id: placement.id, height: Double(target))
+                    .onEnded { _ in
+                        if let s = liveSize {
+                            store.setFrame(page: page, id: placement.id, x: pos.x, y: pos.y, w: s.width, h: s.height)
+                        }
+                        liveSize = nil
                     }
             )
-    }
-}
-
-// MARK: - 拖放排序
-
-private struct PanelDropDelegate: DropDelegate {
-    let page: String
-    let target: String
-    let store: PanelStore
-
-    func performDrop(info: DropInfo) -> Bool {
-        guard let provider = info.itemProviders(for: [.text]).first else { return false }
-        provider.loadObject(ofClass: NSString.self) { object, _ in
-            guard let s = object as? String else { return }
-            DispatchQueue.main.async { store.move(page: page, from: s, to: target) }
-        }
-        return true
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
+            .padding(5)
     }
 }
 
@@ -349,22 +393,22 @@ struct PanelLayoutMenu: View {
 
     var body: some View {
         Menu {
-            Section(L("悬停卡片右下角可拖动排序、切宽窄、改高度、移除")) {
+            Section(L("拖住卡片左上角的手柄可自由移动，拖右下角可自由缩放")) {
                 if store.hidden(page: page, specs: specs).isEmpty {
                     Text(L("已添加全部面板"))
-            } else {
-                ForEach(store.hidden(page: page, specs: specs)) { s in
-                    Button {
-                        store.add(page: page, id: s.id, defaultSpan: s.defaultSpan)
-                    } label: {
-                        Label(L(s.title), systemImage: s.icon)
+                } else {
+                    ForEach(store.hidden(page: page, specs: specs)) { s in
+                        Button {
+                            store.add(page: page, id: s.id)
+                        } label: {
+                            Label(L(s.title), systemImage: s.icon)
+                        }
                     }
-                }
                 }
             }
             Divider()
             Button(role: .destructive) {
-                store.reset(page: page, specs: specs)
+                store.reset(page: page, specs: specs, canvasWidth: 900)
             } label: {
                 Label(L("恢复默认布局"), systemImage: "arrow.counterclockwise")
             }
@@ -478,16 +522,16 @@ struct BatteryTempTraceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             CardTitle(L("电池温度趋势"), subtitle: L("高于 35°C 建议改善通风"), icon: "thermometer.variable", tint: .bOrange) {
-                Pill(text: values.last.map { String(format: "%.1f°C", $0) } ?? L("未读到"),
+                Pill(text: values.last.map { TempFmt.text($0) } ?? L("未读到"),
                      color: (values.last ?? 0) >= 35 ? .bRed : .bTeal, icon: "battery.75")
             }
             Sparkline(values: values, tint: .bOrange, lineWidth: 2.2)
                 .frame(height: 90)
             if let mn = values.min(), let mx = values.max() {
                 HStack {
-                    Text(String(format: L("低 %.1f°C"), mn)).font(.bText(10.5)).foregroundStyle(Color.bText3)
+                    Text(L("低 ") + TempFmt.text(mn)).font(.bText(10.5)).foregroundStyle(Color.bText3)
                     Spacer()
-                    Text(String(format: L("高 %.1f°C"), mx)).font(.bText(10.5)).foregroundStyle(Color.bText3)
+                    Text(L("高 ") + TempFmt.text(mx)).font(.bText(10.5)).foregroundStyle(Color.bText3)
                 }
             } else {
                 Text(L("采样中…")).font(.bText(10.5)).foregroundStyle(Color.bText3)
@@ -560,7 +604,7 @@ struct TempGlanceCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name).font(.bText(10.5)).foregroundStyle(Color.bText3)
             if let v {
-                AnimatedNumber(value: v, decimals: 1, size: 26, color: tint, suffix: "°C")
+                AnimatedNumber(value: TempFmt.value(v), decimals: 1, size: 26, color: tint, suffix: TempFmt.suffix)
             } else {
                 Text(L("未读到")).font(.bText(13, .semibold)).foregroundStyle(Color.bText3)
             }

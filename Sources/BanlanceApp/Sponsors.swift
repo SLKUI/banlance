@@ -54,6 +54,10 @@ enum Sponsors {
 
 /// 赞赏文案（中英双版，随界面语言切换）
 enum SponsorCopy {
+    static var thanksZh: String {
+        "这个软件免费、不打扰。如果它帮你避免了电池鼓包和风扇噪音，欢迎请我喝一杯咖啡——就一杯，不推销。我会把它花在修 Bug 上。"
+    }
+
     static var supportTitle: String { L10n.isEnglish ? "❤️ Support this project" : "❤️ 支持这个项目" }
 
     static var lines: [String] {

@@ -442,6 +442,7 @@ final class DaemonCore {
             case .fanQuiet: state.fanMode = .quiet
             case .fanBalanced: state.fanMode = .balanced
             case .fanPerformance: state.fanMode = .performance
+            case .fanMax: state.fanMode = .max
             case .fanAuto: state.fanMode = .auto
             }
             log("定时任务触发：\(plan.timeText) \(plan.detailText)")

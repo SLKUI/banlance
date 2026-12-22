@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 APP_NAME="Banlance"
-VERSION="1.0.0"
+VERSION="3.0.1"
 DIST="$ROOT/dist"
 APP="$DIST/$APP_NAME.app"
 UNI="$ROOT/.build-universal"
@@ -34,6 +34,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" \
 cp "$UNI/Banlance" "$APP/Contents/MacOS/Banlance"
 cp "$UNI/banlanced" "$APP/Contents/Library/PrivilegedHelperTools/com.banlance.helper"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist" >/dev/null 2>&1
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VERSION//./}" "$APP/Contents/Info.plist" >/dev/null 2>&1
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 if [ -d "$ROOT/Resources/en.lproj" ]; then
     mkdir -p "$APP/Contents/Resources/en.lproj"

@@ -24,44 +24,44 @@ struct CoolingView: View {
     static func specs(hasFans: Bool) -> [PanelSpec] {
         var out: [PanelSpec] = [
             PanelSpec(id: "temp", title: L("核心温度"), subtitle: L("CPU/GPU/电池大字温度与走势"),
-                      icon: "thermometer.high", tint: .bAmber, defaultSpan: 1, defaultVisible: true) {
+                      icon: "thermometer.high", tint: .bAmber, defaultSpan: 1, defaultVisible: true, defaultHeight: 380) {
                 AnyView(TemperatureCard())
             },
             PanelSpec(id: "sensors", title: L("关键部件"), subtitle: L("CPU 近端、GPU 近端、电池、掌托"),
-                      icon: "square.stack.3d.up.fill", tint: .bTeal, defaultSpan: 2, defaultVisible: true) {
+                      icon: "square.stack.3d.up.fill", tint: .bTeal, defaultSpan: 2, defaultVisible: true, defaultHeight: 360) {
                 AnyView(KeySensorsCard())
             },
         ]
         if hasFans {
             out += [
                 PanelSpec(id: "fans", title: L("风扇状态"), subtitle: L("转速、单独钉速与模式"),
-                          icon: "fanblades.fill", tint: .bBlue, defaultSpan: 2, defaultVisible: true) {
+                          icon: "fanblades.fill", tint: .bBlue, defaultSpan: 2, defaultVisible: true, defaultHeight: 320) {
                     AnyView(FanStatusCard())
                 },
                 PanelSpec(id: "curve", title: L("风扇曲线"), subtitle: L("按温度传感器自动调速"),
-                          icon: "point.topleft.down.to.point.bottomright.curvepath", tint: .bPurple, defaultSpan: 2, defaultVisible: true) {
+                          icon: "point.topleft.down.to.point.bottomright.curvepath", tint: .bPurple, defaultSpan: 2, defaultVisible: true, defaultHeight: 400) {
                     AnyView(CurveCard())
                 },
                 PanelSpec(id: "fanTrace", title: L("风扇转速趋势"), subtitle: L("最近 10 分钟的转速曲线"),
-                          icon: "wind", tint: .bBlue, defaultSpan: 1, defaultVisible: false) {
+                          icon: "wind", tint: .bBlue, defaultSpan: 1, defaultVisible: false, defaultHeight: 320) {
                     AnyView(FanTraceCard())
                 },
             ]
         } else {
             out.append(
                 PanelSpec(id: "nofan", title: L("无风扇机型说明"), subtitle: L("被动散热机型只保留温度监控"),
-                          icon: "fanblades.slash", tint: .bText2, defaultSpan: 2, defaultVisible: true) {
+                          icon: "fanblades.slash", tint: .bText2, defaultSpan: 2, defaultVisible: true, defaultHeight: 320) {
                     AnyView(NoFanCard())
                 }
             )
         }
         out += [
             PanelSpec(id: "sensorList", title: L("全部温度传感器"), subtitle: L("按温度排序，可展开查看全部键值"),
-                      icon: "list.bullet", tint: .bText2, defaultSpan: 2, defaultVisible: true) {
+                      icon: "list.bullet", tint: .bText2, defaultSpan: 2, defaultVisible: true, defaultHeight: 320) {
                 AnyView(SensorListCard())
             },
             PanelSpec(id: "matrix", title: L("温度传感器矩阵"), subtitle: L("全部温度键按温度上色"),
-                      icon: "square.grid.3x3.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: false) {
+                      icon: "square.grid.3x3.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: false, defaultHeight: 320) {
                 AnyView(SensorMatrixCard())
             },
         ]
@@ -102,7 +102,7 @@ private struct TemperatureCard: View {
             CardTitle(L("核心温度"), subtitle: L("大字体显示 CPU / GPU / 电池温度，曲线取最近 10 分钟实时采样"),
                       icon: "thermometer.high", tint: model.tempColor) {
                 if let hot = model.sensors.first {
-                    Pill(text: L("最热 ") + "\(hot.key) \(String(format: "%.1f", hot.celsius))°C", color: tempHue(hot.celsius), icon: "flame.fill")
+                    Pill(text: L("最热 ") + hot.key + " " + TempFmt.text(hot.celsius), color: tempHue(hot.celsius), icon: "flame.fill")
                 } else {
                     Pill(text: L("未读到"), color: .bText3, icon: "questionmark")
                 }
@@ -111,7 +111,7 @@ private struct TemperatureCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("CPU 温度")).font(.bText(12, .medium)).foregroundStyle(Color.bText3)
                     if let t = model.cpuTemp {
-                        AnimatedNumber(value: t, decimals: 1, size: 52, color: tempHue(t), suffix: "°C")
+                        AnimatedNumber(value: TempFmt.value(t), decimals: 1, size: 52, color: tempHue(t), suffix: TempFmt.suffix)
                     } else {
                         Text(L("未读到")).font(.bNum(40, .bold)).foregroundStyle(Color.bText3)
                     }
@@ -129,9 +129,9 @@ private struct TemperatureCard: View {
                         .frame(height: 78)
                     if let mn = cpuSeries.min(), let mx = cpuSeries.max() {
                         HStack {
-                            Text(String(format: L("低 %.1f°C"), mn)).font(.bText(10)).foregroundStyle(Color.bText3)
+                            Text(L("低 ") + TempFmt.text(mn)).font(.bText(10)).foregroundStyle(Color.bText3)
                             Spacer()
-                            Text(String(format: L("高 %.1f°C"), mx)).font(.bText(10)).foregroundStyle(Color.bText3)
+                            Text(L("高 ") + TempFmt.text(mx)).font(.bText(10)).foregroundStyle(Color.bText3)
                         }
                     } else {
                         Text(L("采样中…")).font(.bText(10)).foregroundStyle(Color.bText3)
@@ -148,7 +148,7 @@ private struct TemperatureCard: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(name).font(.bText(10.5, .medium)).foregroundStyle(Color.bText3)
             if let v {
-                AnimatedNumber(value: v, decimals: 1, size: 22, color: tint, suffix: "°C")
+                AnimatedNumber(value: TempFmt.value(v), decimals: 1, size: 22, color: tint, suffix: TempFmt.suffix)
             } else {
                 Text(L("未读到")).font(.bText(14, .semibold)).foregroundStyle(Color.bText3)
             }
@@ -163,8 +163,8 @@ private struct TemperatureCard: View {
     }
 
     private func thermalHint(_ t: Double) -> String {
-        if t >= 95 { return L("≥ 95°C：已触发无条件全速兜底") }
-        if t >= 85 { return L("≥ 85°C：安全兜底要求风扇 ≥ 70%") }
+        if t >= 95 { return L("≥ ") + TempFmt.threshold(95) + L("：已触发无条件全速兜底") }
+        if t >= 85 { return L("≥ ") + TempFmt.threshold(85) + L("：安全兜底要求风扇 ≥ 70%") }
         if t >= 75 { return L("偏热，建议提高风扇档位或检查散热") }
         if t >= 55 { return L("温度正常偏高，负载运行中") }
         return L("温度正常")
@@ -215,7 +215,7 @@ private struct KeySensorsCard: View {
                                     }
                                 }
                                 .frame(height: 5)
-                                Text(String(format: "%.1f°C", t)).font(.bNum(12.5, .semibold))
+                                Text(TempFmt.text(t)).font(.bNum(12.5, .semibold))
                                     .foregroundStyle(tintFor(t)).monospacedDigit()
                                     .frame(width: 62, alignment: .trailing)
                             } else {
@@ -428,7 +428,7 @@ private struct CurveCard: View {
             Button(L("CPU（自动）")) { model.setTempSource(nil) }
             Divider()
             ForEach(model.sensors.prefix(18)) { s in
-                Button("\(s.key) · \(s.name)  \(String(format: "%.1f°C", s.celsius))") { model.setTempSource(s.key) }
+                Button("\(s.key) · \(s.name)  \(TempFmt.text(s.celsius))") { model.setTempSource(s.key) }
             }
         } label: {
             HStack(spacing: 6) {
@@ -567,7 +567,7 @@ private struct SensorListCard: View {
             .frame(height: 5)
             .padding(.trailing, 14)
             .frame(maxWidth: .infinity)
-            Text(String(format: "%.1f°C", s.celsius)).font(.bNum(12.5, .semibold)).foregroundStyle(tint).monospacedDigit()
+            Text(TempFmt.text(s.celsius)).font(.bNum(12.5, .semibold)).foregroundStyle(tint).monospacedDigit()
                 .frame(width: 70, alignment: .trailing)
         }
         .padding(.horizontal, 12).padding(.vertical, 7)

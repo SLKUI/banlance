@@ -81,7 +81,7 @@ public struct Capabilities: Codable, Equatable {
 }
 
 public enum ScheduleAction: String, Codable, CaseIterable, Identifiable {
-    case setLimit, topUp, discharge, calibrate, fanQuiet, fanBalanced, fanPerformance, fanAuto
+    case setLimit, topUp, discharge, calibrate, fanQuiet, fanBalanced, fanPerformance, fanMax, fanAuto
     public var id: String { rawValue }
     public var title: String {
         switch self {
@@ -92,6 +92,7 @@ public enum ScheduleAction: String, Codable, CaseIterable, Identifiable {
         case .fanQuiet: return "风扇切到安静"
         case .fanBalanced: return "风扇切到均衡"
         case .fanPerformance: return "风扇切到性能"
+        case .fanMax: return "风扇切到全速"
         case .fanAuto: return "风扇恢复自动"
         }
     }
@@ -162,7 +163,7 @@ public struct HelperState: Codable, Equatable {
 }
 
 public enum HelperConstants {
-    public static let version = "1.0.0"
+    public static let version = "3.0.1"
     public static let socketPath = "/var/run/banlance.sock"
     public static let installDir = "/Library/Application Support/Banlance"
     public static let helperBinaryPath = "/Library/PrivilegedHelperTools/com.banlance.helper"

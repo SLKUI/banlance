@@ -15,7 +15,7 @@ public struct CurvePoint: Codable, Equatable, Identifiable, Hashable {
 }
 
 public enum FanMode: String, Codable, CaseIterable, Identifiable {
-    case auto, quiet, balanced, performance, custom
+    case auto, quiet, balanced, performance, max, custom
     public var id: String { rawValue }
 
     public var title: String {
@@ -24,6 +24,7 @@ public enum FanMode: String, Codable, CaseIterable, Identifiable {
         case .quiet: return "安静"
         case .balanced: return "均衡"
         case .performance: return "性能"
+        case .max: return "全速"
         case .custom: return "自定义"
         }
     }
@@ -62,13 +63,19 @@ public struct FanPreset: Codable, Equatable, Identifiable, Hashable {
         CurvePoint(temp: 80, percent: 100),
     ], builtIn: true)
 
-    public static let builtIns: [FanPreset] = [.quiet, .balanced, .performance]
+    /// 全速：不随温度回落，始终 100%（安全兜底之外的另一种「全力散热」选择）
+    public static let fullSpeed = FanPreset(name: "全速", mode: .max, points: [
+        CurvePoint(temp: 30, percent: 100), CurvePoint(temp: 100, percent: 100),
+    ], builtIn: true)
+
+    public static let builtIns: [FanPreset] = [.quiet, .balanced, .performance, .fullSpeed]
 
     public static func preset(for mode: FanMode) -> FanPreset? {
         switch mode {
         case .quiet: return .quiet
         case .balanced: return .balanced
         case .performance: return .performance
+        case .max: return .fullSpeed
         default: return nil
         }
     }

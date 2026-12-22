@@ -1,3 +1,8 @@
+public enum BanlanceVersion {
+    /// 应用对外版本号（与 scripts/build_universal_lipo.sh 的 VERSION 保持一致）
+    public static let app = "3.0.1"
+}
+
 import Foundation
 
 // MARK: - 路径
@@ -76,6 +81,10 @@ public struct AppSettings: Codable, Equatable {
     public var githubRepo: String = "SLKUI/banlance"
     public var githubToken: String = ""
     public var githubBranch: String = "main"
+    /// "system"（跟随系统区域设置）| "celsius" | "fahrenheit"
+    public var tempUnit: String = "system"
+    /// 是否隐藏 Dock 图标（默认 true：只驻留菜单栏，不占 Dock）
+    public var hideDockIcon: Bool = true
 
     public init() {}
 
@@ -94,6 +103,8 @@ public struct AppSettings: Codable, Equatable {
         githubRepo = try c.decodeIfPresent(String.self, forKey: .githubRepo) ?? "SLKUI/banlance"
         githubToken = try c.decodeIfPresent(String.self, forKey: .githubToken) ?? ""
         githubBranch = try c.decodeIfPresent(String.self, forKey: .githubBranch) ?? "main"
+        tempUnit = try c.decodeIfPresent(String.self, forKey: .tempUnit) ?? "system"
+        hideDockIcon = try c.decodeIfPresent(Bool.self, forKey: .hideDockIcon) ?? true
     }
 }
 
@@ -352,7 +363,29 @@ public enum PowerAppSampler {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         guard let text = String(data: data, encoding: .utf8) else { return [] }
-        return parseTop(text)
+        let rows = parseTop(text)
+        // top 的 COMMAND 列会被截断到 15 字符，这里再用 ps 取一次完整可执行名做补全
+        var fullNames: [Int: String] = [:]
+        let ps = Process()
+        ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+        ps.arguments = ["-Ao", "pid=,comm="]
+        let psPipe = Pipe()
+        ps.standardOutput = psPipe
+        ps.standardError = Pipe()
+        if (try? ps.run()) != nil {
+            let psData = psPipe.fileHandleForReading.readDataToEndOfFile()
+            ps.waitUntilExit()
+            if let psText = String(data: psData, encoding: .utf8) {
+                for line in psText.split(separator: "\n") {
+                    let parts = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+                    guard parts.count == 2, let pid = Int(parts[0]) else { continue }
+                    var name = (String(parts[1]).split(separator: "/").last).map(String.init) ?? String(parts[1])
+                    if name.hasPrefix("(") && name.hasSuffix(")") { name = String(name.dropFirst().dropLast()) }
+                    fullNames[pid] = name
+                }
+            }
+        }
+        return rows.map { (pid: $0.pid, command: fullNames[$0.pid] ?? $0.command, cpu: $0.cpu) }
     }
 }
 

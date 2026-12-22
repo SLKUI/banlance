@@ -21,43 +21,43 @@ struct BatteryView: View {
 
     static let specs: [PanelSpec] = [
         PanelSpec(id: "health", title: L("电池健康"), subtitle: L("MaxCapacity ÷ DesignCapacity"),
-                  icon: "heart.fill", tint: .bGreen, defaultSpan: 1, defaultVisible: true) {
+                  icon: "heart.fill", tint: .bGreen, defaultSpan: 1, defaultVisible: true, defaultHeight: 330) {
             AnyView(HealthCard())
         },
         PanelSpec(id: "strategy", title: L("充电策略"), subtitle: L("上限、临时充满、航行与过热保护"),
-                  icon: "bolt.fill", tint: .bOrange, defaultSpan: 2, defaultVisible: true) {
+                  icon: "bolt.fill", tint: .bOrange, defaultSpan: 2, defaultVisible: true, defaultHeight: 330) {
             AnyView(ChargeStrategyCard())
         },
         PanelSpec(id: "tips", title: L("健康建议"), subtitle: L("基于本机实测读数给出的做法"),
-                  icon: "lightbulb.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: true) {
+                  icon: "lightbulb.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: true, defaultHeight: 300) {
             AnyView(HealthTipsCard())
         },
         PanelSpec(id: "capability", title: L("机型能力探测"), subtitle: L("逐项标明可用 / 受系统限制"),
-                  icon: "checklist", tint: .bBlue, defaultSpan: 1, defaultVisible: true) {
+                  icon: "checklist", tint: .bBlue, defaultSpan: 1, defaultVisible: true, defaultHeight: 300) {
             AnyView(CapabilityCard())
         },
         PanelSpec(id: "calibration", title: L("电池校准"), subtitle: L("满充 → 放空 → 再充满"),
-                  icon: "arrow.triangle.2.circlepath", tint: .bTeal, defaultSpan: 1, defaultVisible: true) {
+                  icon: "arrow.triangle.2.circlepath", tint: .bTeal, defaultSpan: 1, defaultVisible: true, defaultHeight: 260) {
             AnyView(CalibrationCard())
         },
         PanelSpec(id: "history", title: L("健康历史"), subtitle: L("容量与健康度长期趋势"),
-                  icon: "chart.xyaxis.line", tint: .bGreen, defaultSpan: 2, defaultVisible: true) {
+                  icon: "chart.xyaxis.line", tint: .bGreen, defaultSpan: 2, defaultVisible: true, defaultHeight: 380) {
             AnyView(HistoryCard())
         },
         PanelSpec(id: "power", title: L("电池明细"), subtitle: L("电压、电流、功率与剩余时间"),
-                  icon: "gauge.with.dots.needle.33percent", tint: .bBlue, defaultSpan: 1, defaultVisible: true) {
+                  icon: "gauge.with.dots.needle.33percent", tint: .bBlue, defaultSpan: 1, defaultVisible: true, defaultHeight: 330) {
             AnyView(PowerDetailCard())
         },
         PanelSpec(id: "schedule", title: L("定时任务"), subtitle: L("按时间段切换充电上限"),
-                  icon: "calendar.badge.clock", tint: .bPurple, defaultSpan: 1, defaultVisible: true) {
+                  icon: "calendar.badge.clock", tint: .bPurple, defaultSpan: 1, defaultVisible: true, defaultHeight: 360) {
             AnyView(ScheduleCard())
         },
         PanelSpec(id: "glance", title: L("电池状态一览"), subtitle: L("AppleSmartBattery 原始读数"),
-                  icon: "list.bullet.rectangle", tint: .bGreen, defaultSpan: 1, defaultVisible: false) {
+                  icon: "list.bullet.rectangle", tint: .bGreen, defaultSpan: 1, defaultVisible: false, defaultHeight: 300) {
             AnyView(BatteryGlanceCard())
         },
         PanelSpec(id: "battTrace", title: L("电池温度趋势"), subtitle: L("最近 10 分钟的电池温度"),
-                  icon: "thermometer.variable", tint: .bOrange, defaultSpan: 1, defaultVisible: false) {
+                  icon: "thermometer.variable", tint: .bOrange, defaultSpan: 1, defaultVisible: false, defaultHeight: 300) {
             AnyView(BatteryTempTraceCard())
         },
     ]
@@ -123,7 +123,7 @@ private struct HealthCard: View {
                     InfoRow(label: L("最大容量"), value: model.battery.maxCapacity > 0 ? "\(model.battery.maxCapacity) mAh" : L("未读到"), color: .bGreen)
                     InfoRow(label: L("设计容量"), value: model.battery.designCapacity > 0 ? "\(model.battery.designCapacity) mAh" : L("未读到"))
                     InfoRow(label: L("循环次数"), value: model.battery.present ? L("\(model.battery.cycleCount) ×") : L("未读到"), color: .bPurple)
-                    InfoRow(label: L("电池温度"), value: model.batteryTemp.map { String(format: "%.1f °C", $0) } ?? L("未读到"), color: .bOrange)
+                    InfoRow(label: L("电池温度"), value: model.batteryTemp.map { TempFmt.text($0) } ?? L("未读到"), color: .bOrange)
                 }
             }
             HStack(spacing: 8) {
@@ -500,8 +500,8 @@ private struct HistoryCard: View {
                                     emptyText: model.history.count < 2 ? L("采样中：运行满 5 分钟后开始形成健康度曲线") : L("所选区间内没有足够采样点"))
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(L("电池温度 °C")).font(.bText(11.5, .semibold)).foregroundStyle(Color.bText2)
-                    TimeSeriesChart(series: tempSeries, unit: "°C", yPad: 2, height: 150,
+                    Text(L("电池温度 ") + TempFmt.suffix).font(.bText(11.5, .semibold)).foregroundStyle(Color.bText2)
+                    TimeSeriesChart(series: tempSeries, unit: TempFmt.suffix, yPad: 2, height: 150,
                                     emptyText: model.history.count < 2 ? L("采样中：需要至少两次采样") : L("所选区间内没有温度采样"))
                 }
                 VStack(alignment: .leading, spacing: 6) {

@@ -23,27 +23,27 @@ struct OverviewView: View {
 
     static let specs: [PanelSpec] = [
         PanelSpec(id: "hero", title: L("充电状态"), subtitle: L("实时电量、上限与临时充满"),
-                  icon: "bolt.circle.fill", tint: .bOrange, defaultSpan: 2, defaultVisible: true) {
+                  icon: "bolt.circle.fill", tint: .bOrange, defaultSpan: 2, defaultVisible: true, defaultHeight: 320) {
             AnyView(HeroChargeCard())
         },
         PanelSpec(id: "power", title: L("实时功率分流"), subtitle: L("适配器输入 = 电池充入 + 系统使用"),
-                  icon: "arrow.triangle.branch", tint: .bPurple, defaultSpan: 1, defaultVisible: true) {
+                  icon: "arrow.triangle.branch", tint: .bPurple, defaultSpan: 1, defaultVisible: true, defaultHeight: 300) {
             AnyView(PowerCard())
         },
         PanelSpec(id: "metrics", title: L("关键指标"), subtitle: L("电池健康与温度"),
-                  icon: "gauge.with.dots.needle.50percent", tint: .bGreen, defaultSpan: 1, defaultVisible: true) {
+                  icon: "gauge.with.dots.needle.50percent", tint: .bGreen, defaultSpan: 1, defaultVisible: true, defaultHeight: 330) {
             AnyView(MetricsCard())
         },
         PanelSpec(id: "cooling", title: L("散热状态"), subtitle: L("温度与风扇实时读数"),
-                  icon: "fanblades.fill", tint: .bBlue, defaultSpan: 1, defaultVisible: true) {
+                  icon: "fanblades.fill", tint: .bBlue, defaultSpan: 1, defaultVisible: true, defaultHeight: 330) {
             AnyView(CoolingCard())
         },
         PanelSpec(id: "apps", title: L("耗电 App"), subtitle: L("按能耗排序")
-                  , icon: "chart.bar.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: true) {
+                  , icon: "chart.bar.fill", tint: .bAmber, defaultSpan: 1, defaultVisible: true, defaultHeight: 380) {
             AnyView(OverviewAppsCard())
         },
         PanelSpec(id: "tempGlance", title: L("温度速览"), subtitle: L("CPU/GPU/电池/最热键一屏看"),
-                  icon: "gauge.with.dots.needle.67percent", tint: .bTeal, defaultSpan: 1, defaultVisible: false) {
+                  icon: "gauge.with.dots.needle.67percent", tint: .bTeal, defaultSpan: 1, defaultVisible: false, defaultHeight: 300) {
             AnyView(TempGlanceCard())
         },
     ]
@@ -261,8 +261,8 @@ private struct MetricsCard: View {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 18) {
                 StatBlock(label: L("健康度"), value: fmt(model.battery.healthPercent, 1, L("未读到")), unit: model.battery.healthPercent == nil ? nil : "%", color: .bGreen, icon: "heart.fill")
                 StatBlock(label: L("循环次数"), value: model.battery.present ? "\(model.battery.cycleCount)" : L("未读到"), unit: L("次"), color: .bPurple, icon: "arrow.2.squarepath")
-                StatBlock(label: L("电池温度"), value: fmt(model.batteryTemp, 1, L("未读到")), unit: model.batteryTemp == nil ? nil : "°C", color: .bOrange, icon: "thermometer.medium")
-                StatBlock(label: L("CPU 温度"), value: fmt(model.cpuTemp, 1, L("未读到")), unit: model.cpuTemp == nil ? nil : "°C", color: model.tempColor, icon: "cpu")
+                StatBlock(label: L("电池温度"), value: fmt(model.batteryTemp, 1, L("未读到")), unit: model.batteryTemp == nil ? nil : TempFmt.suffix, color: .bOrange, icon: "thermometer.medium")
+                StatBlock(label: L("CPU 温度"), value: fmt(model.cpuTemp, 1, L("未读到")), unit: model.cpuTemp == nil ? nil : TempFmt.suffix, color: model.tempColor, icon: "cpu")
             }
             Rectangle().fill(Color.bOverlay(0.06)).frame(height: 1)
             VStack(alignment: .leading, spacing: 9) {
@@ -303,13 +303,13 @@ private struct CoolingCard: View {
             HStack(alignment: .top, spacing: 22) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("CPU 温度")).font(.bText(11.5, .medium)).foregroundStyle(Color.bText3)
-                    AnimatedNumber(value: model.cpuTemp ?? 0, decimals: 1, size: 52, color: model.cpuTemp == nil ? .bText3 : model.tempColor, suffix: model.cpuTemp == nil ? nil : "°C")
+                    AnimatedNumber(value: TempFmt.value(model.cpuTemp ?? 0), decimals: 1, size: 52, color: model.cpuTemp == nil ? .bText3 : model.tempColor, suffix: model.cpuTemp == nil ? nil : TempFmt.suffix)
                     if model.cpuTemp == nil {
                         Text(L("未读到")).font(.bText(12, .medium)).foregroundStyle(Color.bText3).offset(y: -44)
                     }
                     HStack(spacing: 14) {
-                        Label(model.gpuTemp.map { String(format: "GPU %.1f°C", $0) } ?? L("GPU 未读到"), systemImage: "square.stack.3d.up.fill")
-                        Label(model.batteryTemp.map { String(format: L("电池 %.1f°C"), $0) } ?? L("电池 未读到"), systemImage: "battery.50")
+                        Label(model.gpuTemp.map { "GPU " + TempFmt.text($0) } ?? L("GPU 未读到"), systemImage: "square.stack.3d.up.fill")
+                        Label(model.batteryTemp.map { L("电池 ") + TempFmt.text($0) } ?? L("电池 未读到"), systemImage: "battery.50")
                     }
                     .font(.bText(11.5, .medium)).foregroundStyle(Color.bText2)
                     Sparkline(values: tempValues, tint: model.tempColor, lineWidth: 2.2)

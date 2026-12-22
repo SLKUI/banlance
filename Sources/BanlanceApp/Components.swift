@@ -123,88 +123,159 @@ struct PowerFlowView: View {
     var height: CGFloat = 214
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let midY = h / 2
-            let boxW: CGFloat = min(168, w * 0.27)
-            let boxH: CGFloat = 56
-            let leftRect = CGRect(x: 0, y: midY - boxH / 2, width: boxW, height: boxH)
-            let rightX = w - boxW
-            let sysRect = CGRect(x: rightX, y: midY - 74, width: boxW, height: boxH)
-            let batRect = CGRect(x: rightX, y: midY + 18, width: boxW, height: boxH)
-
-            if power.available && !pluggedIn {
-                // 未接电源：电池 → 电脑供电
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
-                    let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.0)
-                    let ctx = BatteryFlowContext(left: leftRect, sys: CGRect(x: rightX, y: midY - boxH / 2, width: boxW, height: boxH), phase: phase, watts: abs(power.battery))
-                    Canvas { context, _ in ctx.draw(in: &context) }
-                }
-                .overlay(alignment: .topLeading) {
-                    boxLabel(caption: L("电池供电"), watts: abs(power.battery), tint: .bOrange,
-                             note: String(format: "−%.1f W", abs(power.battery)))
-                        .frame(width: boxW, height: boxH)
-                        .position(x: boxW / 2, y: midY)
-                    boxLabel(caption: L("系统使用"), watts: power.system, tint: .bPurple,
-                             note: String(format: "%.1f W", power.system))
-                        .frame(width: boxW, height: boxH)
-                        .position(x: rightX + boxW / 2, y: midY)
-                    Text(L("使用电池供电：电池 → 电脑"))
-                        .font(.bText(10.5)).foregroundStyle(Color.bText3)
-                        .position(x: w / 2, y: midY - boxH / 2 - 22)
-                }
-            } else if power.available && pluggedIn {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
-                    let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.0)
-                    let ctx = FlowContext(left: leftRect, sys: sysRect, bat: batRect, phase: phase, power: power)
-                    Canvas { context, _ in ctx.draw(in: &context) }
-                }
-                .overlay(alignment: .topLeading) {
-                    labels(boxW: boxW, boxH: boxH, midY: midY, rightX: rightX, w: w)
-                }
+        Group {
+            if power.available {
+                content
             } else {
-                EmptyHint(icon: "bolt.slash", text: pluggedIn ? L("未读到功率遥测数据") : L("当前使用电池供电，未检测到适配器输入"))
+                VStack(spacing: 8) {
+                    Image(systemName: "bolt.slash")
+                        .font(.system(size: 18, weight: .light))
+                        .foregroundStyle(Color.bText3)
+                    Text(L("需要特权 Helper 才能读取实时功率"))
+                        .font(.bText(11)).foregroundStyle(Color.bText3)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.bInset))
             }
         }
         .frame(height: height)
     }
 
-    @ViewBuilder
-    private func labels(boxW: CGFloat, boxH: CGFloat, midY: CGFloat, rightX: CGFloat, w: CGFloat) -> some View {
-        // 适配器
-        boxLabel(caption: L("适配器输入"), watts: power.adapterIn, tint: .bBlue, note: String(format: "%.1f W", power.adapterIn))
-            .frame(width: boxW, height: boxH)
-            .position(x: boxW / 2, y: midY)
-        // 系统
-        boxLabel(caption: L("系统使用"), watts: power.system, tint: .bPurple, note: String(format: "%.1f W", power.system))
-            .frame(width: boxW, height: boxH)
-            .position(x: rightX + boxW / 2, y: midY - 46)
-        // 电池
-        let battCharging = power.battery >= 0
-        boxLabel(caption: battCharging ? L("电池充入") : L("电池放出"), watts: abs(power.battery),
-                 tint: battCharging ? .bGreen : .bOrange,
-                 note: String(format: "%@%.1f W", battCharging ? "+" : "−", abs(power.battery)))
-            .frame(width: boxW, height: boxH)
-            .position(x: rightX + boxW / 2, y: midY + 46)
-    }
+    // MARK: 主视图
 
-    private func boxLabel(caption: String, watts: Double, tint: Color, note: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(caption).font(.bText(10.5, .medium)).foregroundStyle(Color.bText3)
-            Text(note).font(.bNum(19, .bold)).foregroundStyle(tint).monospacedDigit()
-                .contentTransition(.numericText())
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                if pluggedIn {
+                    metric(title: L("适配器输入"), watts: power.adapterIn, tint: .bBlue, glyph: "powerplug")
+                    chevron
+                    metric(title: L("系统使用"), watts: power.system, tint: .bPurple, glyph: "cpu")
+                    chevron
+                    metric(title: power.battery >= 0 ? L("电池充入") : L("电池放出"),
+                           watts: abs(power.battery),
+                           tint: power.battery >= 0 ? .bGreen : .bOrange,
+                           glyph: "battery.100")
+                } else {
+                    metric(title: L("电池供电"), watts: abs(power.battery), tint: .bOrange, glyph: "battery.75")
+                    chevron
+                    metric(title: L("系统使用"), watts: power.system, tint: .bPurple, glyph: "cpu")
+                    Spacer(minLength: 0)
+                    Text(L("未接电源"))
+                        .font(.bText(10.5, .medium))
+                        .foregroundStyle(Color.bText3)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().fill(Color.bInset))
+                }
+            }
+
+            balanceBar
+
+            HStack(spacing: 6) {
+                Circle().fill(power.battery >= 0 ? Color.bGreen : Color.bOrange).frame(width: 5, height: 5)
+                Text(pluggedIn
+                     ? L("适配器功率 = 系统消耗 + 电池充入，差额来自转换损耗")
+                     : L("电池正在为整机供电，接上电源可降低循环损耗"))
+                    .font(.bText(10.5))
+                    .foregroundStyle(Color.bText3)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(.horizontal, 13)
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(tint.opacity(0.10))
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.bPanel)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(tint.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
         )
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(Color.bText3.opacity(0.7))
+    }
+
+    private func metric(title: String, watts: Double, tint: Color, glyph: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: glyph)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(tint.opacity(0.9))
+                Text(title)
+                    .font(.bText(10.5, .medium))
+                    .foregroundStyle(Color.bText3)
+                    .lineLimit(1)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(String(format: "%.1f", watts))
+                    .font(.system(size: watts >= 100 ? 22 : 24, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.bText)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text("W")
+                    .font(.bText(10, .semibold))
+                    .foregroundStyle(Color.bText3)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(tint.opacity(0.10))
+        )
+        .overlay(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(tint)
+                .frame(width: 2.5)
+                .padding(.vertical, 10)
+                .padding(.leading, 6)
+        }
+        .animation(.easeOut(duration: 0.25), value: watts)
+    }
+
+    /// 一条极简分割条：紫=系统，绿/橙=电池，灰=损耗
+    private var balanceBar: some View {
+        let total = max(power.system + abs(power.battery), 0.1)
+        let sysFrac = min(1, max(0, power.system / total))
+        let battFrac = min(1, max(0, abs(power.battery) / total))
+        let tint: Color = power.battery >= 0 ? .bGreen : .bOrange
+        return VStack(spacing: 6) {
+            GeometryReader { geo in
+                let w = geo.size.width
+                HStack(spacing: 2) {
+                    Capsule().fill(Color.bPurple.opacity(power.system > 0.2 ? 0.85 : 0.12))
+                        .frame(width: max(2, w * sysFrac - 1))
+                    Capsule().fill(tint.opacity(abs(power.battery) > 0.2 ? 0.85 : 0.12))
+                }
+            }
+            .frame(height: 7)
+            .background(Capsule().fill(Color.bInset))
+
+            HStack(spacing: 12) {
+                legendDot(color: .bPurple, text: String(format: L("系统 %.0f%%"), sysFrac * 100))
+                legendDot(color: tint, text: String(format: L("电池 %.0f%%"), battFrac * 100))
+                Spacer(minLength: 0)
+                Text(L("实时估算"))
+                    .font(.bText(9.5))
+                    .foregroundStyle(Color.bText3.opacity(0.7))
+            }
+        }
+        .animation(.easeOut(duration: 0.35), value: power.system)
+        .animation(.easeOut(duration: 0.35), value: power.battery)
+    }
+
+    private func legendDot(color: Color, text: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color.opacity(0.9)).frame(width: 5, height: 5)
+            Text(text).font(.bText(10)).foregroundStyle(Color.bText3)
+        }
     }
 }
 
