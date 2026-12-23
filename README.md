@@ -17,8 +17,8 @@
 
 | 安装包 | 说明 |
 |---|---|
-| [**Banlance-3.0.6-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.dmg) | **推荐**，8.0 MB，双击挂载后拖进「应用程序」 |
-| [Banlance-3.0.6-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.zip) | 免挂载备选，7.2 MB，解压得到 `.app` |
+| [**Banlance-3.0.6-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
+| [Banlance-3.0.6-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
 
 更新日志见 **[Releases](https://github.com/SLKUI/banlance/releases)**。仓库**只保留最新版安装包**，旧版本已下架——请始终下载本页顶部的最新版。
 
