@@ -110,7 +110,10 @@ for troubleshooting see `helper.log`.
 Only sources and build/packaging scripts are provided. **This machine cannot compile or run Windows**, so it is unverified. See `BUILD.md` section 6 and `windows/README.md`.
 
 **Q21: Which Macs and OS versions are supported?**
-macOS 13+. Reading and probing are verified on an Intel T2 machine here; other combinations are in `SUPPORT_MATRIX.md`, marked either "implemented, awaiting hardware verification" or "restricted by the system".
+**macOS 13 Ventura and later** (including 26). The download is a universal binary — one dmg carries both `x86_64` and `arm64`, so Apple silicon (M1–M4) and Intel (T2 and older models) all install and run. Capability differences are decided by runtime probing; per-model status is in `SUPPORT_MATRIX.md`.
+
+**Q21b: Is macOS 12 Monterey supported?**
+No, and that is a hard limit rather than an untested area. The menu-bar and window shell relies on `MenuBarExtra`, `Window`, `openWindow` and `AppIntents`, all of which require macOS 13.0; building with a 12.0 deployment target produces 64 compile errors, all in the shell, with zero in the core SMC engine. Supporting 12 would mean rewriting the whole shell in AppKit, and Monterey no longer receives security updates, so the trade-off is not worth the regression risk.
 
 **Q22: Does the diagnostics bundle upload anything? Is it private?**
 Nothing is uploaded. You choose where to save it; it contains a hardware snapshot, the app log and the helper log, and explicitly excludes author contact details, donation codes and serial numbers.

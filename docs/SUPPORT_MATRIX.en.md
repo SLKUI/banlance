@@ -7,23 +7,43 @@
 
 ## 0. Coverage and what "supported" means
 
-"Supported" here means three things: **it installs** (any Intel / Apple silicon, macOS 13+), **it runs** (all read-only features work without the helper),
+"Supported" means three things: **it installs** (any Intel / Apple silicon, macOS 13+), **it runs** (all read-only features work without the helper),
 and **capabilities are shown as probed** (anything unwritable is labelled as degraded instead of pretending to succeed). It does **not** mean
 "every model can write the SMC" — write capability depends on hardware keys, which no code can promise.
 
-| Dimension | Verified on hardware | Verified on CI VMs only | Unverified |
-|---|---|---|---|
-| Apple silicon (M1–M4) | None | macOS 15 / 26 arm64 runners: unit tests, build, signing assertions, helper install and launchd start path | SMC charging / fan writes (runners have no hardware) |
-| Intel T2 | MacBookPro16,1 / macOS 26.7.3: reads, probing, charge-limit write, independent dual-fan writes (measured by the maintainer) | macOS 15 / 26 x86_64 runners: same as left | — |
-| Older Intel models (with `FS!`) | None | Build and signing | Real-hardware behaviour of the `FS!` read-modify-write branch |
-| macOS 13 / 14 | None | None (GitHub retired those runner images) | Everything |
-| Battery-less / fanless models | None | Build and signing | UI degradation behaviour |
+### 0.1 OS versions
 
-Why not "every model verified on hardware": that needs a device pool covering M1/M2/M3/M4, every Intel generation and macOS 13–27, which a free
-one-person project does not have. The strategy is therefore **runtime probing + explicit degradation + a matrix that keeps getting filled in**,
-not a claim that everything is verified everywhere.
+**The floor is macOS 13 Ventura; macOS 12 Monterey is not supported.** That is a hard limit: the shell uses `MenuBarExtra`, `Window`,
+`openWindow` and `AppIntents`, all requiring 13.0. A 12.0 deployment target was measured to produce 64 compile errors, all in the shell,
+zero in the core SMC engine. Supporting 12 would mean rewriting the whole menu-bar shell in AppKit, and Monterey no longer receives
+security updates, so the regression risk outweighs the benefit (see FAQ Q21b).
 
-### Add your machine to the matrix
+| OS version | How it is verified | Result |
+|---|---|---|
+| macOS 13 Ventura | Compile-level: built with a 13.0 deployment target, so the compiler enforces every availability rule | Installs and runs; no runtime verification (GitHub's macOS 13 image retired 2025-12) |
+| macOS 14 Sonoma | Same as above (image retired 2026-11) | Same |
+| macOS 15 Sequoia | CI runtime: unit tests + universal build + release assertions, one arm64 and one x86_64 job | Passed |
+| macOS 26 | CI runtime: same, plus a real helper install inside the arm64 job | Passed; helper installed, started via `direct`, signature valid |
+| macOS 27 (future) | None | Handled by runtime probing + degradation; ad-hoc signing policy tightening will be adapted to |
+
+### 0.2 Chips
+
+The package is a universal binary — `x86_64` and `arm64` slices ship together; `scripts/check-release.sh` asserts both before any release and blocks publishing if either is missing.
+
+| Chip | How it is verified | Result |
+|---|---|---|
+| Apple silicon (M1–M4) | CI arm64 runners: build, assertions, helper install and launchd start | Installs, runs, helper starts; SMC writes cannot be verified without hardware |
+| Intel T2 | Maintainer's machine, MacBookPro16,1 / macOS 26.7.3: reads, probing, charge-limit write, independent dual-fan writes | Verified (writes confirmed by read-back) |
+| Older Intel models (with `FS!`) | Build and signing (CI x86_64) | Installs and runs; the `FS!` read-modify-write branch is unverified on hardware |
+| Battery-less (Mac mini / Studio) and fanless models | Build and signing | UI takes the degraded branch; unverified on hardware |
+
+### 0.3 Why not "every model verified on hardware"
+
+That needs a device pool covering M1/M2/M3/M4, every Intel generation and macOS 13–27; a free one-person project does not have one, and
+GitHub only offers macOS 15 / 26 public images. The strategy is therefore **runtime probing + explicit degradation + a matrix that keeps
+getting filled in**, not a claim that everything is verified everywhere.
+
+### 0.4 Add your machine to the matrix
 
 On any machine (read-only, no admin rights needed):
 

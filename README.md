@@ -13,7 +13,7 @@
 
 ## 下载
 
-**最新版 v3.0.4** · macOS 13 及以上 · Intel / Apple 芯片通用 · 全部功能免费，无内购
+**最新版 v3.0.4** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
 
 | 安装包 | 说明 |
 |---|---|
@@ -24,6 +24,8 @@
 
 - **首次打开**：当前为 ad-hoc 签名、未经 Apple 公证，系统会拦截一次 —— 在访达里对 App **右键 → 打开**即可放行。
 - **控制权限**：启动后进「设置 → 特权 Helper → 安装」，输一次管理员密码（装为 LaunchDaemon），风扇调速与充电上限才会真正写入 SMC。
+- **系统要求**：macOS 13 Ventura 及以上，**不支持 macOS 12**——菜单栏外壳用的 `MenuBarExtra` / `Window` / `AppIntents` 最低就是 13.0，降到 12 会报 64 个编译错误（详见 [FAQ Q21b](docs/FAQ.md)）。
+- **芯片**：同一份安装包同时含 `x86_64` 与 `arm64`，Apple silicon（M1–M4）与 Intel（T2 及传统机型）共用；发版前由 `scripts/check-release.sh` 断言两个切片都在。
 - **Windows**：仓库 `windows/` 仅含源码，**暂无 Windows 安装包**。
 
 <!-- 发版时同步更新本节：版本号、dmg/zip 直链文件名、文件大小 -->
@@ -187,7 +189,11 @@ open dist/Banlance.app
 | 中英双语界面（六页逐页核对） | 已验证（截图比对） |
 | 菜单栏卡片面板 | 编译通过，外观未逐项人工核对 |
 | GitHub 上报 / GitHub Releases 检查更新 | 代码已实现，未联网实测 |
-| Apple Silicon 实机、其他 Intel 机型、macOS 13–15 | 未验证（无设备） |
+| 系统版本：macOS 15 / 26（arm64 与 x86_64 各一组） | CI 实跑通过（单元测试 + universal 构建 + 发版断言） |
+| 系统版本：macOS 13 / 14 | 编译级验证（以 13.0 为部署目标，API 可用性由编译器强制检查）；GitHub 对应 runner 已退役，无运行时验证 |
+| Apple silicon 上的 Helper 安装与启动 | 已验证（CI，macOS 26 arm64：安装成功、启动方式 `direct`、签名有效） |
+| Apple silicon 上的 SMC 充电 / 风扇写入 | 未验证（CI 无硬件） |
+| Intel 传统机型（带 `FS!`）的真机读写 | 未验证（无设备） |
 | Windows 版 | 仅源码与脚本，未编译、未验证 |
 
 完整逐项结果、实测数据与复现命令见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。

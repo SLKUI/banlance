@@ -15,7 +15,7 @@
 
 ## Download
 
-**Latest: v3.0.4** · macOS 13 or later · universal (Intel + Apple silicon) · all features free, no in-app purchases
+**Latest: v3.0.4** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
 
 | Installer | Notes |
 |---|---|
@@ -26,6 +26,8 @@ Older versions, full changelogs and previous builds: **[Releases](https://github
 
 - **First launch**: the build is ad-hoc signed and not notarized by Apple, so Gatekeeper blocks it once — in Finder, **right-click the app → Open** to allow it.
 - **Control access**: after launching, go to Settings → Privileged Helper → Install and enter your admin password once (it installs as a LaunchDaemon). Until then the app runs read-only and cannot write fan speeds or charge limits to the SMC.
+- **System requirement**: macOS 13 Ventura or later; **macOS 12 is not supported** — the menu-bar shell uses `MenuBarExtra` / `Window` / `AppIntents`, which start at 13.0; lowering the deployment target yields 64 compile errors (see [FAQ Q21b](docs/FAQ.en.md)).
+- **Chips**: one package carries both `x86_64` and `arm64`, shared by Apple silicon (M1–M4) and Intel (T2 and older); `scripts/check-release.sh` asserts both slices exist before any release.
 - **Windows**: only source code lives in `windows/` — **no Windows installer yet**.
 
 <!-- When releasing: update the version number, the dmg/zip file names and the file sizes in this section. -->
@@ -169,7 +171,11 @@ Measured on: **MacBookPro16,1 (Intel i9-9880H, T2, x86_64), macOS 26.7.3, Comman
 | Bilingual Chinese / English UI (all six pages checked) | Verified (screenshot comparison) |
 | Menu bar card panel | Compiles; appearance not manually reviewed item by item |
 | GitHub reporting / update check via GitHub Releases | Implemented; not tested against the live network |
-| Apple silicon hardware, other Intel models, macOS 13–15 | Not verified (no devices available) |
+| OS versions macOS 15 / 26 (one arm64 and one x86_64 job each) | Passed on CI (unit tests + universal build + release assertions) |
+| OS versions macOS 13 / 14 | Compile-level only (deployment target 13.0, availability enforced by the compiler); GitHub retired those runners, so no runtime verification |
+| Helper install and launch on Apple silicon | Verified on CI (macOS 26 arm64: installed, started via `direct`, signature valid) |
+| SMC charging / fan writes on Apple silicon | Not verified (CI runners have no hardware) |
+| Real-hardware read/write on older Intel models (with `FS!`) | Not verified (no device) |
 | Windows build | Sources and scripts only; not compiled, not verified |
 
 Full per-item results, measurements and reproduction commands: [docs/VERIFICATION.md](docs/VERIFICATION.md).

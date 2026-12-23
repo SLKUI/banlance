@@ -89,13 +89,13 @@ jobs:
             echo "- 启动方式：${MODE:-未识别}"
             echo "- runner 架构：$(uname -m)"
             echo ""
-            echo "```"
+            echo '```'
             sudo launchctl print system/com.banlance.helper 2>&1 | head -12
             echo "--- 已安装 Helper 签名 ---"
             codesign -dv /Library/PrivilegedHelperTools/com.banlance.helper 2>&1 | grep -E 'Signature|Identifier' || true
             echo "--- helper.log 末尾 ---"
             sudo tail -10 "/Library/Application Support/Banlance/helper.log" 2>&1 || true
-            echo "```"
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 清理 Helper
