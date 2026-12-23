@@ -420,17 +420,15 @@ final class DaemonCore {
 
     private func runSchedules(now: Date) {
         guard !state.schedules.isEmpty else { return }
-        let cal = Calendar.current
-        let comps = cal.dateComponents([.year, .month, .day, .hour, .minute, .weekday], from: now)
-        guard let hour = comps.hour, let minute = comps.minute, let weekday = comps.weekday else { return }
-        let dayKey = String(format: "%04d-%02d-%02d %02d:%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0, hour, minute)
+        // 按「最近一次本应发生的时间」判定：睡眠跨过目标分钟、唤醒后 30 分钟内仍会补跑一次
+        let due = ScheduleMatcher.due(plans: state.schedules, now: now)
+        guard !due.isEmpty else { return }
         var changed = false
-        for i in state.schedules.indices {
+        for item in due {
+            let i = item.index
+            guard state.schedules.indices.contains(i) else { continue }
             let plan = state.schedules[i]
-            guard plan.enabled, plan.hour == hour, plan.minute == minute else { continue }
-            guard plan.weekdays.isEmpty || plan.weekdays.contains(weekday) else { continue }
-            guard plan.lastFiredKey != dayKey else { continue }
-            state.schedules[i].lastFiredKey = dayKey
+            state.schedules[i].lastFiredKey = item.occurrenceKey
             changed = true
             switch plan.action {
             case .setLimit:
@@ -438,14 +436,24 @@ final class DaemonCore {
             case .topUp: state.topUpActive = true
             case .discharge: state.dischargeRequested = true
             case .calibrate:
-                if !state.calibrationActive { if let e = startCalibration(now: now) { state.lastError = e } }
+                if state.calibrationActive {
+                    // 之前这里静默 return，用户以为定时校准生效了却毫无线索
+                    log("定时任务跳过：校准已在执行中，无法重复启动（\(plan.timeText)）")
+                } else if let e = startCalibration(now: now) {
+                    state.lastError = e
+                    log("定时校准未能启动：\(e)")
+                }
             case .fanQuiet: state.fanMode = .quiet
             case .fanBalanced: state.fanMode = .balanced
             case .fanPerformance: state.fanMode = .performance
             case .fanMax: state.fanMode = .max
             case .fanAuto: state.fanMode = .auto
             }
-            log("定时任务触发：\(plan.timeText) \(plan.detailText)")
+            if item.lateMinutes > 0 {
+                log("定时任务补跑（晚 \(item.lateMinutes) 分钟，疑似睡眠跨过目标时间）：\(plan.timeText) \(plan.detailText)")
+            } else {
+                log("定时任务触发：\(plan.timeText) \(plan.detailText)")
+            }
         }
         if changed { dirty = true }
     }

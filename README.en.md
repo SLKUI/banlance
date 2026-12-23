@@ -15,12 +15,12 @@
 
 ## Download
 
-**Latest: v3.0.5** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
+**Latest: v3.0.6** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
 
 | Installer | Notes |
 |---|---|
-| [**Banlance-3.0.5-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.5/Banlance-3.0.5-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
-| [Banlance-3.0.5-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.5/Banlance-3.0.5-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
+| [**Banlance-3.0.6-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
+| [Banlance-3.0.6-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
 
 Changelog: **[Releases](https://github.com/SLKUI/banlance/releases)**. The repo **keeps only the latest installer** — older builds are delisted, so always grab the newest one at the top of this page.
 
@@ -41,6 +41,12 @@ Changelog: **[Releases](https://github.com/SLKUI/banlance/releases)**. The repo 
 | Power-hungry apps / processes | Settings |
 |---|---|
 | ![Power-hungry apps](docs/screenshots/05-apps.jpg) | ![Settings](docs/screenshots/06-settings.jpg) |
+
+## What's fixed in v3.0.6 (2026-12-23)
+
+- **Scheduled tasks never fired if the Mac slept through the target minute (fixed)**: the old check only matched when the current hour and minute equalled the plan's, so closing the lid overnight meant the 08:00 "set limit to 80%" simply never ran, silently. It now resolves the most recent occurrence and catches up within a 30-minute window after wake, logging `catch-up (N min late)`; later than that is treated as expired so you do not get stale actions firing mid-day.
+- **Scheduled calibration was skipped silently (fixed)**: if a calibration was already running, the plan was dropped with no trace. It now writes to `helper.log` and surfaces in Settings → last error.
+- **Tighter helper permissions**: the token moved from `0640 root:admin` to `0600` owned by the logged-in user, and the socket now verifies the peer uid with `getpeereid`, accepting only root and the current console user. Previously any admin-group process on the same Mac could read the token and drive fans and charge limits directly.
 
 ## What's new in v3.0.5 (2026-12-23)
 

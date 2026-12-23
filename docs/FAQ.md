@@ -118,6 +118,7 @@ Apple silicon（M1–M4）与 Intel（T2 及传统机型）都能装、都能跑
 | 现象 | 排查 |
 |---|---|
 | 设置页显示 Helper 离线 | 看 `/Library/Application Support/Banlance/helper.log`；`sudo launchctl print system/com.banlance.helper`；重新安装 Helper |
+| 定时任务到点没执行 | 先看 `helper.log`：正常会有「定时任务触发」；若 Mac 在目标分钟睡眠，唤醒后会补跑并记「定时任务补跑（晚 N 分钟）」；超过 30 分钟不补，属预期 |
 | 写入报「回读不一致 / 系统限制」 | 看设置页「上次错误」与 `banlance-probe --charge`；系统版本可能覆盖了该键 |
 | 风扇写入失败后变回自动 | 这是回滚兜底；看 Helper 日志中的 `F%dTg` / `FS!` / `Ftst` 错误 |
 | 温度读不到 | 散热页切换控制传感器；Helper 会回落到系统自动并记录错误 |

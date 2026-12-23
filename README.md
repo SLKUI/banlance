@@ -13,12 +13,12 @@
 
 ## 下载
 
-**最新版 v3.0.5** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
+**最新版 v3.0.6** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
 
 | 安装包 | 说明 |
 |---|---|
-| [**Banlance-3.0.5-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.5/Banlance-3.0.5-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
-| [Banlance-3.0.5-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.5/Banlance-3.0.5-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
+| [**Banlance-3.0.6-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
+| [Banlance-3.0.6-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
 
 更新日志见 **[Releases](https://github.com/SLKUI/banlance/releases)**。仓库**只保留最新版安装包**，旧版本已下架——请始终下载本页顶部的最新版。
 
@@ -39,6 +39,12 @@
 | 耗电 App / 进程 | 设置 |
 |---|---|
 | ![耗电 App](docs/screenshots/05-apps.jpg) | ![设置](docs/screenshots/06-settings.jpg) |
+
+## v3.0.6 修复（2026-12-23）
+
+- **定时任务在睡眠 / 合盖跨过目标时间后永久失效（已修）**：旧实现只在「当前分钟恰好等于计划分钟」时触发，笔记本合盖一晚就永远补不上——早上 08:00 的「设为 80%」不会执行，而且没有任何提示。现改为按「最近一次本应发生的时刻」判定，唤醒后 30 分钟内补跑一次，`helper.log` 会写明「定时任务补跑（晚 N 分钟）」；超过 30 分钟视为过期，不再补，避免白天开机突然执行陈年任务。
+- **定时「校准」静默跳过（已修）**：计划里的校准动作在已有校准进行时会被跳过却不出声，现在写入日志并显示在设置页「上次错误」。
+- **Helper 权限收紧**：令牌文件由 `0640 root:admin` 改为 `0600`、属主改为当前登录用户；套接字增加连接方 `getpeereid` 校验，只接受 root 与当前登录用户。之前同机任何 admin 组进程都能读到令牌并直接控制风扇与充电上限。
 
 ## v3.0.5 修复（2026-12-23）
 

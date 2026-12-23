@@ -10,6 +10,24 @@ func adminGID() -> gid_t {
     return 80
 }
 
+/// 当前登录（图形会话）用户的 uid；登录窗口 / 无人登录时返回 nil。
+func consoleUserUID() -> uid_t? {
+    var st = stat()
+    guard stat("/dev/console", &st) == 0 else { return nil }
+    return st.st_uid == 0 ? nil : st.st_uid
+}
+
+/// 令牌文件：只有当前登录用户（和 root）能读。
+/// 3.0.5 及更早是 0640 + admin 组可读，等于同机任何 admin 组进程都能拿到令牌控制风扇与充电。
+func secureTokenFile(_ path: String) {
+    chmod(path, 0o600)
+    if let uid = consoleUserUID() {
+        chown(path, uid, 0)
+    } else {
+        chown(path, 0, 0)
+    }
+}
+
 func randomHex(_ bytes: Int) -> String {
     var buf = [UInt8](repeating: 0, count: bytes)
     let fd = open("/dev/urandom", O_RDONLY)
@@ -125,11 +143,11 @@ if token.isEmpty {
     token = randomHex(32)
     try? FileManager.default.createDirectory(atPath: HelperConstants.installDir, withIntermediateDirectories: true)
     try? token.write(toFile: HelperConstants.tokenPath, atomically: true, encoding: .utf8)
-    chown(HelperConstants.tokenPath, 0, adminGID())
-    chmod(HelperConstants.tokenPath, 0o640)
     chmod(HelperConstants.installDir, 0o750)
     chown(HelperConstants.installDir, 0, adminGID())
 }
+// 每次启动都收紧一次，兼容旧版本装出来的 0640 令牌
+secureTokenFile(HelperConstants.tokenPath)
 
 // MARK: - 核心 + 套接字服务器
 
@@ -191,6 +209,14 @@ final class SocketServer {
 
     private func handle(_ c: Int32) {
         defer { close(c) }
+        // 只接受 root 与当前登录用户：socket 是 0660 root:admin，光靠文件权限挡不住同机其他 admin 组进程
+        var peerUID: uid_t = 0
+        var peerGID: gid_t = 0
+        guard getpeereid(c, &peerUID, &peerGID) == 0 else { return }
+        guard peerUID == 0 || peerUID == consoleUserUID() else {
+            FileHandle.standardError.write("拒绝来自 uid=\(peerUID) 的连接（仅允许 root 与当前登录用户）\n".data(using: .utf8)!)
+            return
+        }
         var tv = timeval(tv_sec: 6, tv_usec: 0)
         setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
