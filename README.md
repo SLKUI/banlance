@@ -3,6 +3,28 @@
 > 为 macOS 打造的电池健康与散热控制中心，对标 AlDente Pro + Macs Fan Control Pro。
 > 原生 Swift + SwiftUI，自研实现，**不包含任何第三方运行时代码**（MIT License）。
 
+[![最新版本](https://img.shields.io/github/v/release/SLKUI/banlance?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=2ea44f)](https://github.com/SLKUI/banlance/releases/latest)
+[![下载次数](https://img.shields.io/github/downloads/SLKUI/banlance/total?label=%E4%B8%8B%E8%BD%BD%E6%AC%A1%E6%95%B0&color=4c8eda)](https://github.com/SLKUI/banlance/releases)
+[![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)](#下载)
+[![License: MIT](https://img.shields.io/github/license/SLKUI/banlance)](LICENSE)
+
+## 下载
+
+**最新版 v3.0.4** · macOS 13 及以上 · Intel / Apple 芯片通用 · 全部功能免费，无内购
+
+| 安装包 | 说明 |
+|---|---|
+| [**Banlance-3.0.4-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.4/Banlance-3.0.4-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
+| [Banlance-3.0.4-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.4/Banlance-3.0.4-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
+
+其他版本、更新日志与历史安装包见 **[Releases](https://github.com/SLKUI/banlance/releases)**。
+
+- **首次打开**：当前为 ad-hoc 签名、未经 Apple 公证，系统会拦截一次 —— 在访达里对 App **右键 → 打开**即可放行。
+- **控制权限**：启动后进「设置 → 特权 Helper → 安装」，输一次管理员密码（装为 LaunchDaemon），风扇调速与充电上限才会真正写入 SMC。
+- **Windows**：仓库 `windows/` 仅含源码，**暂无 Windows 安装包**。
+
+<!-- 发版时同步更新本节：版本号、dmg/zip 直链文件名、文件大小 -->
+
 ![概览](docs/screenshots/01-overview.jpg)
 
 | 电池 | 散热 | 关于 |
