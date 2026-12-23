@@ -120,6 +120,7 @@ Nothing is uploaded. You choose where to save it; it contains a hardware snapsho
 | Symptom | What to check |
 |---|---|
 | Settings shows the helper offline | Check `/Library/Application Support/Banlance/helper.log`; `sudo launchctl print system/com.banlance.helper`; reinstall the helper |
+| A scheduled task did not run | Check `helper.log` first: a normal run logs the trigger; if the Mac slept through the target minute it catches up after wake and logs `catch-up (N min late)`; past 30 minutes it is intentionally skipped |
 | A write reports "read-back mismatch / system restricted" | Check "last error" in Settings and `banlance-probe --charge`; the OS build may be overriding that key |
 | Fan writes fail and fans revert to auto | That is the rollback fallback; check the helper log for `F%dTg` / `FS!` / `Ftst` errors |
 | Temperature readings are missing | Switch the control sensor on the cooling page; the helper falls back to system auto and logs the error |
