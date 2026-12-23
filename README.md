@@ -13,12 +13,12 @@
 
 ## 下载
 
-**最新版 v3.0.6** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
+**最新版 v3.0.7** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
 
 | 安装包 | 说明 |
 |---|---|
-| [**Banlance-3.0.6-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
-| [Banlance-3.0.6-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
+| [**Banlance-3.0.7-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.7/Banlance-3.0.7-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
+| [Banlance-3.0.7-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.7/Banlance-3.0.7-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
 
 更新日志见 **[Releases](https://github.com/SLKUI/banlance/releases)**。仓库**只保留最新版安装包**，旧版本已下架——请始终下载本页顶部的最新版。
 
@@ -39,6 +39,11 @@
 | 耗电 App / 进程 | 设置 |
 |---|---|
 | ![耗电 App](docs/screenshots/05-apps.jpg) | ![设置](docs/screenshots/06-settings.jpg) |
+
+## v3.0.7 修复（2026-12-23）
+
+- **部分 Mac 上提示「安装包不含 arm64 Helper（实际架构：unknown）」（已修）**：安装脚本原来用 `/usr/bin/lipo` 读架构，而 `lipo` 由 Xcode 命令行工具提供——没装过开发者工具的 Mac 上它不可用，脚本就把「读不到架构」误判成「包里没有 arm64」，明明 universal 包也装不上。现改用系统自带的 `/usr/bin/file` 判定（未装任何开发工具的 Mac 也能用），`lipo` 仅作兜底；诊断信息同时打印 `file` 的原始输出，残留目录会显示成 `directory` 而不是 `unknown`。
+- **诊断里的 App 版本显示成一段报错文本（已修）**：安装脚本定位 Info.plist 失败时把 PlistBuddy 的报错拼进了版本号。现在 App 会把 Info.plist 一起放进暂存目录，脚本先确认文件存在再读取，报错首行就能直接看到「App 版本 3.0.7 ／ 架构 x86_64 + arm64」。
 
 ## v3.0.6 修复（2026-12-23）
 

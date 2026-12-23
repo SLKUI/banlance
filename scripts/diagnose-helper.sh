@@ -25,7 +25,7 @@ for app in /Applications/Banlance.app "$HOME/Applications/Banlance.app"; do
     H="$app/Contents/Library/PrivilegedHelperTools/$LABEL"
     if [ -f "$H" ]; then
         echo "路径: $app"
-        echo "架构: $(/usr/bin/lipo -archs "$H" 2>&1)"
+        echo "架构: $(/usr/bin/file -b "$H" 2>/dev/null | /usr/bin/head -1)"
         /usr/bin/codesign -dv "$H" 2>&1 | sed 's/^/  /'
         /usr/bin/codesign --verify --strict "$H" 2>&1 | sed 's/^/  verify: /'
     fi
@@ -35,7 +35,7 @@ echo "--- 3. 已安装的 Helper ---"
 if [ -f "$DST_HELPER" ]; then
     echo "路径: $DST_HELPER"
     ls -l "$DST_HELPER"
-    echo "架构: $(/usr/bin/lipo -archs "$DST_HELPER" 2>&1)"
+    echo "架构: $(/usr/bin/file -b "$DST_HELPER" 2>/dev/null | /usr/bin/head -1)"
     /usr/bin/codesign -dv "$DST_HELPER" 2>&1 | sed 's/^/  /'
     /usr/bin/codesign --verify --strict "$DST_HELPER" 2>&1 | sed 's/^/  verify: /'
 else

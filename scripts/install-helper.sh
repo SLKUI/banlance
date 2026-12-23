@@ -34,7 +34,13 @@ if [ "$(id -u)" != "0" ]; then
     echo "需要管理员权限（root）"
     exit 1
 fi
-APP_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$SRC_ARG/Contents/Info.plist" 2>/dev/null || echo unknown)"
+APP_VER="unknown"
+for _plist in "$SRC_ARG/Info.plist" "$SRC_ARG/Contents/Info.plist"; do
+    if [ -f "$_plist" ]; then
+        APP_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$_plist" 2>/dev/null || echo unknown)"
+        break
+    fi
+done
 if [ -z "$SRC_ARG" ] || [ ! -f "$SRC_HELPER" ]; then
     echo "安装包缺少 Helper 二进制：${SRC_HELPER}"
     echo "来源：${SRC_ARG:-（空）}（App 版本 ${APP_VER}）"
@@ -84,13 +90,22 @@ xattr -cr "$DST_HELPER" 2>/dev/null || true
 rm -f /var/run/banlance.sock /var/run/banlance.lock "$DST_LAUNCHER"
 
 # 3) 架构校验：Apple Silicon 上不能依赖纯 Intel 版 Helper（那要靠 Rosetta，不能默认假设存在）
-ARCHS="$(/usr/bin/lipo -archs "$DST_HELPER" 2>/dev/null || echo unknown)"
+# 注意：/usr/bin/lipo 由 Xcode 命令行工具提供，用户机器上很可能没有（未装 CLT 时直接失败），
+# 不能作为判定依据。/usr/bin/file 是系统自带的，一定能用。
+ARCH_DESC="$(/usr/bin/file -b "$DST_HELPER" 2>/dev/null | /usr/bin/head -1)"
+if [ -z "$ARCH_DESC" ]; then
+    ARCH_DESC="$(/usr/bin/lipo -archs "$DST_HELPER" 2>/dev/null | /usr/bin/head -1)" || ARCH_DESC=""
+fi
+[ -z "$ARCH_DESC" ] && ARCH_DESC="unknown"
+ARCHS="$ARCH_DESC"
+HAS_ARM64=0
+case "$ARCH_DESC" in *arm64*) HAS_ARM64=1 ;; esac
 if [ "$IS_APPLE_SILICON" = "1" ]; then
-    case "$ARCHS" in
-        *arm64*) : ;;
+    case "$HAS_ARM64" in
+        1) : ;;
         *)
             if [ "$ARCHS" = "unknown" ]; then
-                echo "无法识别已安装 Helper 的架构（lipo 返回 unknown），已收集证据："
+                echo "无法识别已安装 Helper 的架构（file 与 lipo 都读不出来），已收集证据："
                 echo "  来源 App：${SRC_ARG}（版本 ${APP_VER}）"
                 echo "  源文件：${SRC_HELPER}（${SRC_SIZE} 字节）"
                 echo "  已安装：${DST_HELPER}"

@@ -1145,6 +1145,8 @@ I spent years as a sales manager leading teams; now I build my own products with
             try copy(script, resource, 0o755)
             try copy(bundle.appendingPathComponent("Contents/Library/PrivilegedHelperTools/com.banlance.helper"), "com.banlance.helper", 0o755)
             try copy(bundle.appendingPathComponent("Contents/Library/LaunchDaemons/com.banlance.helper.plist"), "com.banlance.helper.plist", 0o644)
+            // 带上 Info.plist：安装脚本据此在报错信息里显示 App 版本，方便用户一句话说清自己在跑哪个版本
+            try? copy(bundle.appendingPathComponent("Contents/Info.plist"), "Info.plist", 0o644)
             if let other = Bundle.main.path(forResource: resource == "install-helper.sh" ? "uninstall-helper.sh" : "install-helper.sh", ofType: nil) {
                 try? copy(URL(fileURLWithPath: other), URL(fileURLWithPath: other).lastPathComponent, 0o755)
             }

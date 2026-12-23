@@ -1,6 +1,6 @@
 public enum BanlanceVersion {
     /// 应用对外版本号（与 scripts/build_universal_lipo.sh 的 VERSION 保持一致）
-    public static let app = "3.0.6"
+    public static let app = "3.0.7"
 }
 
 import Foundation

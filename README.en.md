@@ -15,12 +15,12 @@
 
 ## Download
 
-**Latest: v3.0.6** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
+**Latest: v3.0.7** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
 
 | Installer | Notes |
 |---|---|
-| [**Banlance-3.0.6-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
-| [Banlance-3.0.6-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
+| [**Banlance-3.0.7-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.7/Banlance-3.0.7-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
+| [Banlance-3.0.7-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.7/Banlance-3.0.7-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
 
 Changelog: **[Releases](https://github.com/SLKUI/banlance/releases)**. The repo **keeps only the latest installer** — older builds are delisted, so always grab the newest one at the top of this page.
 
@@ -41,6 +41,11 @@ Changelog: **[Releases](https://github.com/SLKUI/banlance/releases)**. The repo 
 | Power-hungry apps / processes | Settings |
 |---|---|
 | ![Power-hungry apps](docs/screenshots/05-apps.jpg) | ![Settings](docs/screenshots/06-settings.jpg) |
+
+## What's fixed in v3.0.7 (2026-12-23)
+
+- **"This package has no arm64 helper (detected: unknown)" on some Macs (fixed)**: the installer used `/usr/bin/lipo` to read architectures, but `lipo` ships with the Xcode command line tools — on a Mac that has never had developer tools it is unavailable, so "cannot read arch" was misreported as "no arm64 slice", and even a correct universal build refused to install. It now uses the built-in `/usr/bin/file` (present on every Mac) with `lipo` only as a fallback, and prints the raw `file` output — a leftover directory now shows as `directory` instead of `unknown`.
+- **App version in diagnostics showed a PlistBuddy error string (fixed)**: when the Info.plist lookup failed, the error text was concatenated into the version. The app now stages its Info.plist alongside the installer and the script checks the file exists before reading it, so the first error line reads `App version 3.0.7 / arch x86_64 + arm64`.
 
 ## What's fixed in v3.0.6 (2026-12-23)
 

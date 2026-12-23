@@ -28,8 +28,8 @@ FAN="未探测（用 banlance-probe --fans 确认）"
 # App 与 Helper 架构
 APP="/Applications/Banlance.app"
 HELPER="$APP/Contents/Library/PrivilegedHelperTools/com.banlance.helper"
-APP_ARCH="$(/usr/bin/lipo -archs "$APP/Contents/MacOS/Banlance" 2>/dev/null || echo '未安装')"
-HELPER_ARCH="$(/usr/bin/lipo -archs "$HELPER" 2>/dev/null || echo '未找到')"
+APP_ARCH="$(/usr/bin/file -b "$APP/Contents/MacOS/Banlance" 2>/dev/null | /usr/bin/head -1 || echo '未安装')"
+HELPER_ARCH="$(/usr/bin/file -b "$HELPER" 2>/dev/null | /usr/bin/head -1 || echo '未找到')"
 HELPER_SIG="$(/usr/bin/codesign -dv "$HELPER" 2>/dev/null | sed -n 's/^Signature=//p' || true)"
 if [ ! -f "$HELPER" ]; then
     HELPER_SIG="未安装"

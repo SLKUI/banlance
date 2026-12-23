@@ -2,6 +2,21 @@
 
 > 3.0.1 – 3.0.4 的逐版说明目前写在 README 的版本小节里；本文件自 3.0.5 起同步维护。
 
+## 3.0.7 — 2026-12-23
+
+修安装脚本在未装 Xcode 命令行工具的 Mac 上误报「不含 arm64 Helper」，无功能改动。
+
+### 修复
+
+- **架构判定不再依赖 `lipo`**：`/usr/bin/lipo` 由 Xcode 命令行工具提供，普通用户 Mac 上可能不可用。脚本原来 `lipo -archs` 失败即回退成 `unknown`，进而误判为「此安装包不含 arm64 Helper（实际架构：unknown）」，universal 包也无法安装。现改用系统自带的 `/usr/bin/file -b` 解析 Mach-O 头部信息判定 arm64，`lipo` 仅作兜底；失败时打印 `file` 原始输出（残留目录显示为 `directory`，残缺文件显示为 `data`）。
+- **诊断中的 App 版本不再被 PlistBuddy 报错污染**：App 现在把 `Contents/Info.plist` 一并放入 `/tmp/banlance-stage-*`，脚本先判断文件存在再读取，报错首行可直接看到 `App 版本 3.0.7`。
+- `diagnose-helper.sh`、`support-report.sh` 同步改为 `file` 判定，未装 CLT 的机器也能正常出报告。
+
+### 验证
+
+- 本地构建 + 8 项发版断言全绿；用 `file` 判定对 universal / 残留目录两种输入分别验证（arm64=1 / arm64=0 并给出 `directory` 原因）。
+- CI 四组矩阵照常跑测试与 Helper 实装。
+
 ## 3.0.6 — 2026-12-23
 
 修复定时任务在睡眠后失效与一处权限过宽，无界面改动。
