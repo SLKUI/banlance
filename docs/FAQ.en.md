@@ -14,6 +14,15 @@ macOS does not allow ordinary processes to write AppleSMC. The helper runs as a 
 range-checks every parameter, requires a random token (readable only by the admin group), reads back every write and rolls back on failure. The app itself never touches the hardware directly.
 All source is public and auditable; without the helper the app is a pure read-only monitoring tool.
 
+**Q2b: On Apple silicon the helper won't install, or stays offline after installing. What now?**
+Up to v3.0.4 the install script ran `codesign --remove-signature` so that launchd on macOS 26 would accept the helper. That is harmless on Intel,
+but the Apple silicon kernel requires every executable to carry a valid signature; once the signature is stripped the helper is killed the moment it starts,
+which shows up as "installed but always offline" or "not ready within 15 seconds".
+From v3.0.5 the script branches by architecture: on Apple silicon it only repairs the signature and never removes it, and it adds a `/bin/sh` launcher
+so launchd validates a platform-signed binary while the helper still execs with its own signature intact. It also checks for an arm64 slice, so an Intel-only
+installer now fails with a clear message instead of failing silently.
+If it still won't install, run `sh scripts/diagnose-helper.sh` (read-only, no admin needed) and paste the output into an issue.
+
 **Q3: Does installing the helper store my password?**
 No. The script uses the system's `osascript … with administrator privileges` prompt, so the password is handled only by macOS.
 After installation the helper stays resident until you uninstall it from Settings or run the uninstall script manually.

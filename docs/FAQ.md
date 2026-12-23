@@ -14,6 +14,13 @@ macOS 不允许普通进程写 AppleSMC。Helper 以 root LaunchDaemon 运行，
 校验每个参数范围、要求随机令牌（仅 admin 组可读），所有写入回读校验，失败即回滚。主 App 本身不直接写硬件。
 源码全部公开可审计；你不安装 Helper 时应用就是纯只读监控工具。
 
+**Q2b：Apple Silicon（M 芯片）装不上 Helper、装完一直离线怎么办？**
+v3.0.4 及更早的安装脚本为了让 macOS 26 的 launchd 接受 Helper，会执行 `codesign --remove-signature`。这在 Intel 上没问题，
+但 Apple Silicon 内核要求可执行文件必须带有效签名；签名被删掉后 Helper 一启动就被系统杀掉，表现就是「装完一直离线 / 未在 15 秒内就绪」。
+v3.0.5 起安装脚本改为按架构分流：Apple Silicon 上只修复签名、绝不删签名，并新增 `/bin/sh` 启动器方式绕开 launchd 对 ad-hoc 二进制的检查；
+同时加了 arm64 切片校验，纯 Intel 安装包在 M 芯片上会直接给出明确提示，而不是静默失败。
+若仍装不上，运行 `sh scripts/diagnose-helper.sh`（只读、不需要管理员权限），把输出贴到 issue。
+
 **Q3：安装 Helper 时会不会保存我的密码？**
 不会。脚本通过系统 `osascript … with administrator privileges` 弹出系统授权框，密码只由 macOS 处理。
 安装后 Helper 常驻直到你在设置页卸载，或手动执行卸载脚本。

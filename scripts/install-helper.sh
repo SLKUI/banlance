@@ -1,6 +1,13 @@
 #!/bin/sh
 # install-helper.sh —— 安装并启动特权 Helper（以 root 运行）
-# 由 App 通过 `osascript -e 'do shell script "..." with administrator privileges'` 调用：install-helper.sh <Banlance.app 路径>
+# 由 App 通过 `osascript -e 'do shell script "..." with administrator privileges'` 调用：install-helper.sh <暂存目录|Banlance.app 路径>
+#
+# Apple Silicon 与 Intel 的差异（v3.0.5 修复）：
+#   Apple Silicon 内核强制要求所有可执行文件带有效代码签名，未签名的 arm64 二进制会被直接 SIGKILL；
+#   launchd 拉不起来、套接字不出现，表现就是「Helper 装不上、装完一直离线」。
+#   旧版为了绕开 macOS 26 launchd 对 ad-hoc 守护进程的 EIO(5) 拒绝，统一执行 codesign --remove-signature，
+#   在 Intel 上没事，在 M 芯片上是致命的。现在按架构分流，并新增「/bin/sh 启动器」一层：
+#   launchd 校验的是平台签名的 /bin/sh，Helper 由 sh exec 起来，签名得以保留。
 set -u
 
 ADMIN_GID=$(dscl . -read /Groups/admin PrimaryGroupID 2>/dev/null | awk '{print $2}')
@@ -8,7 +15,10 @@ ADMIN_GID=$(dscl . -read /Groups/admin PrimaryGroupID 2>/dev/null | awk '{print 
 
 DIR="/Library/Application Support/Banlance"
 DST_HELPER="/Library/PrivilegedHelperTools/com.banlance.helper"
+DST_LAUNCHER="/Library/PrivilegedHelperTools/com.banlance.helper.launcher"
 DST_PLIST="/Library/LaunchDaemons/com.banlance.helper.plist"
+LABEL="com.banlance.helper"
+
 # 入参可以是：① App 暂存目录（含 com.banlance.helper / com.banlance.helper.plist）
 #             ② 已打包的 .app 路径（旧用法）
 SRC_ARG="${1:-}"
@@ -33,8 +43,12 @@ if [ ! -f "$SRC_PLIST" ]; then
     exit 1
 fi
 
+IS_APPLE_SILICON=0
+[ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = "1" ] && IS_APPLE_SILICON=1
+
 # 1) 停掉旧服务：旧 Helper 收到 SIGTERM 会先恢复硬件默认（风扇自动、充电 100%）
-launchctl bootout system/com.banlance.helper >/dev/null 2>&1 || true
+launchctl bootout system/"$LABEL" >/dev/null 2>&1 || true
+launchctl remove "$LABEL" >/dev/null 2>&1 || true
 sleep 0.5
 
 # 2) 安装文件（纠正权限与属主）
@@ -42,56 +56,120 @@ install -d -o root -g wheel -m 0755 /Library/PrivilegedHelperTools
 install -d -o root -g wheel -m 0755 /Library/LaunchDaemons
 install -d -o root -g "$ADMIN_GID" -m 0750 "$DIR"
 install -o root -g wheel -m 0755 "$SRC_HELPER" "$DST_HELPER"
-xattr -cr "$DST_HELPER" 2>/dev/null || true
-# macOS 26 的 launchd 会拒绝加载带 ad-hoc 签名（未公证）的守护进程：bootstrap 返回 EIO(5)。
-# Helper 由 launchd 以 root 启动，签名不是必需的，去掉签名即可稳定加载（实测有效）。
-codesign --remove-signature "$DST_HELPER" >/dev/null 2>&1 || true
 install -o root -g wheel -m 0644 "$SRC_PLIST" "$DST_PLIST"
-rm -f /var/run/banlance.sock /var/run/banlance.lock
+xattr -cr "$DST_HELPER" 2>/dev/null || true
+rm -f /var/run/banlance.sock /var/run/banlance.lock "$DST_LAUNCHER"
 
-# 3) 启动服务（四级兜底：bootstrap → submit → load -w，任意一级成功即可）
-# 注意：macOS 26 上 bootstrap 可能返回 0 但服务未真正注册，因此以 `launchctl print` 为准，最多重试 3 次
-STARTED=0
-n=0
-while [ "$n" -lt 3 ]; do
-    launchctl bootstrap system "$DST_PLIST" >/dev/null 2>&1 || true
-    sleep 1
-    if launchctl print system/com.banlance.helper >/dev/null 2>&1; then
-        STARTED=1
-        break
+# 3) 架构校验：Apple Silicon 上不能依赖纯 Intel 版 Helper（那要靠 Rosetta，不能默认假设存在）
+ARCHS="$(/usr/bin/lipo -archs "$DST_HELPER" 2>/dev/null || echo unknown)"
+if [ "$IS_APPLE_SILICON" = "1" ]; then
+    case "$ARCHS" in
+        *arm64*) : ;;
+        *)
+            echo "此安装包不含 arm64 Helper（实际架构：$ARCHS）。Apple Silicon 上必须使用 universal 安装包，请到 Releases 下载 universal 版后重试。"
+            exit 4
+            ;;
+    esac
+fi
+
+# 4) 代码签名：目标是「保证有效」，不再「一律去掉」
+#    Apple Silicon：未签名 = 无法执行，任何情况下都不做 remove-signature。
+#    Intel：未签名可以跑，所以保留旧版兜底（见下方 C 分支）。
+verify_sig() { /usr/bin/codesign --verify --strict "$DST_HELPER" >/dev/null 2>&1; }
+SIG_STATE="有效"
+if ! verify_sig; then
+    /usr/bin/codesign --force --sign - --identifier "$LABEL" --timestamp=none "$DST_HELPER" >/dev/null 2>&1 || true
+    if verify_sig; then
+        SIG_STATE="已重新 ad-hoc 签名"
+    else
+        SIG_STATE="无效"
     fi
+fi
+if [ "$SIG_STATE" = "无效" ] && [ "$IS_APPLE_SILICON" = "1" ]; then
+    echo "Helper 代码签名无效且无法重建（Apple Silicon 不允许执行未签名二进制）：$(/usr/bin/codesign --verify --strict "$DST_HELPER" 2>&1 | tail -2)"
+    exit 5
+fi
+
+# 5) 启动服务：分级尝试，以「套接字 + 令牌就绪」为唯一成功判据
+wait_ready() {
+    _limit="${1:-20}"
+    _i=0
+    while [ "$_i" -lt "$_limit" ]; do
+        if [ -S /var/run/banlance.sock ] && [ -f "$DIR/token" ]; then return 0; fi
+        sleep 0.5
+        _i=$((_i + 1))
+    done
+    return 1
+}
+stop_service() {
+    launchctl bootout system/"$LABEL" >/dev/null 2>&1 || true
+    launchctl remove "$LABEL" >/dev/null 2>&1 || true
+    sleep 1
+}
+
+STARTED=0
+MODE=""
+
+# A) 直接以 Helper 作为 Program
+n=0
+while [ "$n" -lt 2 ] && [ "$STARTED" = "0" ]; do
+    launchctl bootstrap system "$DST_PLIST" >/dev/null 2>&1 || true
+    if wait_ready 16; then STARTED=1; MODE="direct"; fi
     n=$((n + 1))
+    [ "$STARTED" = "0" ] && stop_service
 done
-launchctl enable system/com.banlance.helper >/dev/null 2>&1 || true
-if [ "$STARTED" = "1" ]; then
-    launchctl kickstart -k system/com.banlance.helper >/dev/null 2>&1 || true
-fi
+
+# B) /bin/sh 启动器：launchd 校验平台签名的 /bin/sh，Helper 由 sh exec，签名得以保留
 if [ "$STARTED" = "0" ]; then
-    # 旧式接口（部分系统版本对 ad-hoc/未签名 Helper 更宽容）
-    if launchctl load -w "$DST_PLIST" >/dev/null 2>&1; then STARTED=1; fi
+    printf '#!/bin/sh\nexec "%s"\n' "$DST_HELPER" > "$DST_LAUNCHER"
+    chmod 0755 "$DST_LAUNCHER"
+    chown root:wheel "$DST_LAUNCHER"
+    /usr/libexec/PlistBuddy -c "Set :Program $DST_LAUNCHER" "$DST_PLIST" >/dev/null 2>&1 || true
+    launchctl bootstrap system "$DST_PLIST" >/dev/null 2>&1 || true
+    if wait_ready 16; then
+        STARTED=1
+        MODE="launcher"
+    else
+        stop_service
+        install -o root -g wheel -m 0644 "$SRC_PLIST" "$DST_PLIST"
+        rm -f "$DST_LAUNCHER"
+    fi
 fi
-if [ "$STARTED" = "0" ]; then
-    if launchctl submit -l com.banlance.helper -- "$DST_HELPER" >/dev/null 2>&1; then STARTED=1; fi
+
+# C) 仅 Intel：去掉签名再试（旧版实测有效的兜底；Apple Silicon 绝不能走这条路）
+if [ "$STARTED" = "0" ] && [ "$IS_APPLE_SILICON" = "0" ]; then
+    /usr/bin/codesign --remove-signature "$DST_HELPER" >/dev/null 2>&1 || true
+    launchctl bootstrap system "$DST_PLIST" >/dev/null 2>&1 || true
+    if wait_ready 16; then STARTED=1; MODE="unsigned"; fi
+    [ "$STARTED" = "0" ] && stop_service
 fi
+
+# D) 旧式接口（临时注册，不写 plist；重启后失效，仅作最后兜底）
 if [ "$STARTED" = "0" ]; then
-    echo "launchctl 启动失败（bootstrap/load/submit 均失败），请查看 $DIR/helper.log"
+    if launchctl submit -l "$LABEL" -- "$DST_HELPER" >/dev/null 2>&1 && wait_ready 20; then
+        STARTED=1
+        MODE="submit"
+    fi
+fi
+
+if [ "$STARTED" = "0" ]; then
+    echo "launchctl 启动失败（direct / launcher / legacy / submit 都没能就绪）。"
+    echo "架构：$ARCHS；Apple Silicon：$IS_APPLE_SILICON；签名：$SIG_STATE"
+    echo "--- launchctl print ---"
+    launchctl print system/"$LABEL" 2>&1 | head -20
+    echo "--- helper.log 末尾 ---"
+    tail -20 "$DIR/helper.log" 2>/dev/null || echo "（无日志）"
     exit 2
 fi
 
-# 4) 等待套接字与令牌就绪（最多 15 秒）
-i=0
-while [ "$i" -lt 30 ]; do
-    if [ -S /var/run/banlance.sock ] && [ -f "$DIR/token" ]; then
-        break
-    fi
-    sleep 0.5
-    i=$((i + 1))
-done
-
-if [ ! -S /var/run/banlance.sock ] || [ ! -f "$DIR/token" ]; then
-    echo "Helper 未在 15 秒内就绪。请检查 $DIR/helper.log（可执行：sudo launchctl print system/com.banlance.helper）"
-    exit 3
+launchctl enable system/"$LABEL" >/dev/null 2>&1 || true
+if [ "$MODE" = "direct" ] || [ "$MODE" = "launcher" ] || [ "$MODE" = "unsigned" ]; then
+    launchctl kickstart -k system/"$LABEL" >/dev/null 2>&1 || true
 fi
 
-echo "Helper 已安装并启动（PID $(launchctl print system/com.banlance.helper 2>/dev/null | awk '/^\tpid = /{print $3; exit}')）"
+PID=$(launchctl print system/"$LABEL" 2>/dev/null | awk '/^\tpid = /{print $3; exit}')
+echo "Helper 已安装并启动（PID ${PID:-?}；启动方式：$MODE；签名：$SIG_STATE；架构：$ARCHS）"
+if [ "$MODE" = "submit" ]; then
+    echo "注意：当前为临时注册（submit），重启电脑后需要在 App 里重新安装一次。"
+fi
 exit 0

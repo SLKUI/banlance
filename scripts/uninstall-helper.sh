@@ -23,6 +23,8 @@ fi
 
 # 2) 停止服务；Helper 的 SIGTERM 处理器会再次执行恢复默认后退出
 launchctl bootout system/com.banlance.helper >/dev/null 2>&1 || true
+# 安装脚本的最后兜底会用 `launchctl submit` 临时注册，这里一并清掉
+launchctl remove com.banlance.helper >/dev/null 2>&1 || true
 i=0
 while launchctl print system/com.banlance.helper >/dev/null 2>&1 && [ "$i" -lt 12 ]; do
     sleep 0.5
@@ -31,9 +33,10 @@ done
 pkill -f "PrivilegedHelperTools/com.banlance.helper" >/dev/null 2>&1 || true
 sleep 0.5
 
-# 3) 删除文件
+# 3) 删除文件（含 /bin/sh 启动器与 plist 备份）
 rm -f /Library/LaunchDaemons/com.banlance.helper.plist
 rm -f /Library/PrivilegedHelperTools/com.banlance.helper
+rm -f /Library/PrivilegedHelperTools/com.banlance.helper.launcher
 rm -f /var/run/banlance.sock /var/run/banlance.lock
 rm -rf "$DIR"
 
