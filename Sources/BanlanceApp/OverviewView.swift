@@ -63,7 +63,7 @@ private struct HeroChargeCard: View {
             HStack(alignment: .center, spacing: 16) {
                 ZStack {
                     Circle().fill(model.statusColor.opacity(0.14)).frame(width: 52, height: 52)
-                    Image(systemName: plugged ? "cable.fill" : "battery.75")
+                    Image(systemName: plugged ? "powerplug.fill" : "battery.75")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(model.statusColor)
                 }
