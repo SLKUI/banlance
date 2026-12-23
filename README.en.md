@@ -15,14 +15,14 @@
 
 ## Download
 
-**Latest: v3.0.4** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
+**Latest: v3.0.5** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
 
 | Installer | Notes |
 |---|---|
-| [**Banlance-3.0.4-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.4/Banlance-3.0.4-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
-| [Banlance-3.0.4-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.4/Banlance-3.0.4-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
+| [**Banlance-3.0.5-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.5/Banlance-3.0.5-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
+| [Banlance-3.0.5-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.5/Banlance-3.0.5-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
 
-Older versions, full changelogs and previous builds: **[Releases](https://github.com/SLKUI/banlance/releases)**.
+Changelog: **[Releases](https://github.com/SLKUI/banlance/releases)**. The repo **keeps only the latest installer** — older builds are delisted, so always grab the newest one at the top of this page.
 
 - **First launch**: the build is ad-hoc signed and not notarized by Apple, so Gatekeeper blocks it once — in Finder, **right-click the app → Open** to allow it.
 - **Control access**: after launching, go to Settings → Privileged Helper → Install and enter your admin password once (it installs as a LaunchDaemon). Until then the app runs read-only and cannot write fan speeds or charge limits to the SMC.
@@ -42,7 +42,7 @@ Older versions, full changelogs and previous builds: **[Releases](https://github
 |---|---|
 | ![Power-hungry apps](docs/screenshots/05-apps.jpg) | ![Settings](docs/screenshots/06-settings.jpg) |
 
-## What's new in v3.0.5 (Dec 2026, pending release)
+## What's new in v3.0.5 (2026-12-23)
 
 - **Helper fails to install on Apple silicon (critical fix)**: up to v3.0.4 the install script ran `codesign --remove-signature` to work around launchd on macOS 26 rejecting ad-hoc daemons with EIO(5). That is harmless on Intel, but the Apple silicon kernel requires every executable to carry a valid signature — once it is stripped, the helper is killed the moment it starts, showing up as "installed but always offline" / "not ready within 15 seconds". The script now branches by architecture: on Apple silicon it only repairs the signature and never removes it, and adds a `/bin/sh` launcher (launchd validates the platform-signed `/bin/sh`, the helper is exec'd by it with its own signature intact); `remove-signature` remains only as an Intel last resort.
 - **Architecture check for installers**: an Intel-only installer on Apple silicon now fails with a clear "use the universal build" message instead of failing silently.
@@ -50,7 +50,7 @@ Older versions, full changelogs and previous builds: **[Releases](https://github
 - **New `scripts/diagnose-helper.sh`**: a read-only diagnostic (no admin rights needed) that collects helper install and runtime evidence in one command.
 - **Cleaner uninstall**: `uninstall-helper.sh` now also removes the launcher and any `launchctl submit` registration.
 
-> The v3.0.5 installers ship with the v3.0.5 Release; until then, keep using the v3.0.4 download above.
+> Verified on CI: four jobs (macOS 26 / 15 × Intel / Apple silicon) all pass; on Apple silicon (macOS 26 arm64) the helper actually installed and started via `direct` with a valid signature. After upgrading, reinstall the helper once in Settings → Privileged Helper so the old unsigned copy is replaced.
 
 ## What's new in v3.0.4 (Dec 2026)
 

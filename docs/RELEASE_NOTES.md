@@ -2,7 +2,7 @@
 
 > 3.0.1 – 3.0.4 的逐版说明目前写在 README 的版本小节里；本文件自 3.0.5 起同步维护。
 
-## 3.0.5 — 2026-12（待发布）
+## 3.0.5 — 2026-12-23（正式版）
 
 修复版，无界面改动。
 
@@ -20,8 +20,10 @@
 
 ### 验证
 
-- 已在 Intel（MacBookPro16,1 / macOS 26.7.3）验证：脚本语法、签名修复、plist 改写、启动器 exec、诊断脚本实跑。
-- **Apple Silicon 真机验证待补**：需在 M 芯片机器上执行 `sudo sh scripts/install-helper.sh /Applications/Banlance.app`，确认输出中出现 `启动方式：direct` 或 `launcher`（不应出现 `unsigned`）。
+- CI 四组矩阵全部通过：macOS 26 / 15 × Intel（x86_64）/ Apple silicon（arm64），每组跑单元测试（26 用例 / 5 套件）、universal 构建与发版断言（架构切片、Helper 签名、`--strict` 校验、包内脚本、版本号）。
+- **Apple silicon 真机（macOS 26 arm64 runner）实际安装 Helper 成功**：`启动方式：direct`、签名有效、`install-helper` 退出码 0 —— 即本次事故的正面复现。
+- Intel 侧同时在 macOS 26.7.3（MacBookPro16,1）与 macOS 26 x86_64 runner 上验证通过。
+- 发版断言在四个环境下全绿，缺任一架构切片或无签名 Helper 会直接禁止发布。
 
 ## 1.0.0 — 2026-12-21
 

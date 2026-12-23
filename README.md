@@ -13,14 +13,14 @@
 
 ## 下载
 
-**最新版 v3.0.4** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
+**最新版 v3.0.5** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
 
 | 安装包 | 说明 |
 |---|---|
-| [**Banlance-3.0.4-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.4/Banlance-3.0.4-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
-| [Banlance-3.0.4-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.4/Banlance-3.0.4-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
+| [**Banlance-3.0.5-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.5/Banlance-3.0.5-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
+| [Banlance-3.0.5-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.5/Banlance-3.0.5-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
 
-其他版本、更新日志与历史安装包见 **[Releases](https://github.com/SLKUI/banlance/releases)**。
+更新日志见 **[Releases](https://github.com/SLKUI/banlance/releases)**。仓库**只保留最新版安装包**，旧版本已下架——请始终下载本页顶部的最新版。
 
 - **首次打开**：当前为 ad-hoc 签名、未经 Apple 公证，系统会拦截一次 —— 在访达里对 App **右键 → 打开**即可放行。
 - **控制权限**：启动后进「设置 → 特权 Helper → 安装」，输一次管理员密码（装为 LaunchDaemon），风扇调速与充电上限才会真正写入 SMC。
@@ -40,7 +40,7 @@
 |---|---|
 | ![耗电 App](docs/screenshots/05-apps.jpg) | ![设置](docs/screenshots/06-settings.jpg) |
 
-## v3.0.5 修复（2026-12，待发布）
+## v3.0.5 修复（2026-12-23）
 
 - **Apple Silicon 装不上 Helper（关键修复）**：v3.0.4 及更早的安装脚本会执行 `codesign --remove-signature`，用来绕开 macOS 26 launchd 对 ad-hoc 守护进程的 EIO(5) 拒绝。这在 Intel 上无害，但 Apple Silicon 内核要求可执行文件带有效签名，签名被删后 Helper 一启动就被系统终止，表现就是「装完一直离线 / 未在 15 秒内就绪」。现改为按架构分流：Apple Silicon 上只修复签名、绝不删除，并新增 `/bin/sh` 启动器方式（launchd 校验平台签名的 `/bin/sh`，Helper 由 sh exec，签名完整保留）；`remove-signature` 仅作为 Intel 的末级兜底。
 - **安装包架构校验**：Apple Silicon 上用纯 Intel 安装包会直接提示「请下载 universal 版」，不再静默失败。
@@ -48,7 +48,7 @@
 - **新增 `scripts/diagnose-helper.sh`**：只读诊断脚本，不需要管理员权限，一条命令收集 Helper 安装与运行证据。
 - **卸载清理**：`uninstall-helper.sh` 同步清理启动器与 `launchctl submit` 临时注册。
 
-> 本版安装包随 v3.0.5 Release 发布；发布前请继续使用下方 v3.0.4 安装包。
+> 已经在 CI 上验证：macOS 26 / 15 × Intel / Apple silicon 四组全部通过，其中 Apple silicon（macOS 26 arm64）实际安装 Helper 成功，启动方式 `direct`、签名有效。升级后请在「设置 → 特权 Helper」重新安装一次，让旧的去签名版本被替换。
 
 ## v3.0.4 更新（2026-12）
 
