@@ -41,7 +41,7 @@ if [ -f "$DST_HELPER" ]; then
 else
     echo "未安装"
 fi
-[ -f "$DST_LAUNCHER" ] && echo "启动器存在：$DST_LAUNCHER（说明用的是 /bin/sh 启动方式）"
+[ -f "$DST_LAUNCHER" ] && echo "启动器存在：${DST_LAUNCHER}（说明用的是 /bin/sh 启动方式）"
 echo
 echo "--- 4. launchd 注册状态 ---"
 if [ -f "$DST_PLIST" ]; then

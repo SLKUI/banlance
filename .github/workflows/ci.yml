@@ -14,17 +14,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-arm64:
-    name: 构建 + 发版断言（Apple silicon）
-    runs-on: macos-15   # Apple silicon (M 系列) runner
-    timeout-minutes: 45
+  build-and-verify:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    continue-on-error: ${{ matrix.smoke_only }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Apple silicon（M 系列）
+          - os: macos-26
+            label: macOS 26 · arm64
+            arch: arm64
+            smoke_only: false
+            upload: true
+          - os: macos-15
+            label: macOS 15 · arm64
+            arch: arm64
+            smoke_only: false
+            upload: false
+          # Intel
+          - os: macos-26-intel
+            label: macOS 26 · x86_64
+            arch: x86_64
+            smoke_only: false
+            upload: false
+          - os: macos-15-intel
+            label: macOS 15 · x86_64
+            arch: x86_64
+            smoke_only: false
+            upload: false
     steps:
       - uses: actions/checkout@v4
 
       - name: 环境信息
         run: |
           sw_vers
-          echo "arch: $(uname -m)"
+          echo "uname: $(uname -m)（期望 ${{ matrix.arch }}）"
           swift --version
 
       - name: 单元测试
@@ -37,6 +64,7 @@ jobs:
         run: sh scripts/check-release.sh dist universal
 
       - name: 上传构建产物
+        if: matrix.upload
         uses: actions/upload-artifact@v4
         with:
           name: Banlance-universal
@@ -45,35 +73,32 @@ jobs:
             dist/*.zip
           if-no-files-found: error
 
-  helper-smoke:
-    name: Helper 安装冒烟（arm64，允许失败）
-    runs-on: macos-15
-    timeout-minutes: 25
-    needs: build-arm64
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: 构建 .app
-        run: sh scripts/build_universal_lipo.sh
-
-      - name: 安装 Helper 并记录启动方式
+      - name: Helper 安装冒烟（记录实际启动方式）
         continue-on-error: true
         run: |
           set +e
-          sudo sh scripts/install-helper.sh "$PWD/dist/Banlance.app"
-          echo "install-helper 退出码：$?"
-          echo "----- launchctl -----"
-          sudo launchctl print system/com.banlance.helper 2>&1 | head -25
-          echo "----- 已安装 Helper 签名 -----"
-          codesign -dv /Library/PrivilegedHelperTools/com.banlance.helper 2>&1 | grep -E 'Signature|Identifier' || true
-          codesign --verify --strict /Library/PrivilegedHelperTools/com.banlance.helper 2>&1 || true
-          echo "----- 套接字 -----"
-          ls -l /var/run/banlance.sock 2>&1 || true
-          echo "----- helper.log -----"
-          sudo tail -30 "/Library/Application Support/Banlance/helper.log" 2>&1 || true
+          OUT="$(sudo sh scripts/install-helper.sh "$PWD/dist/Banlance.app" 2>&1)"
+          CODE=$?
+          echo "$OUT"
+          echo "install-helper 退出码：$CODE"
+          MODE="$(printf '%s' "$OUT" | sed -n 's/.*启动方式：\([a-z]*\).*/\1/p')"
+          {
+            echo "### Helper 冒烟：${{ matrix.label }}"
+            echo ""
+            echo "- 退出码：$CODE"
+            echo "- 启动方式：${MODE:-未识别}"
+            echo "- runner 架构：$(uname -m)"
+            echo ""
+            echo "```"
+            sudo launchctl print system/com.banlance.helper 2>&1 | head -12
+            echo "--- 已安装 Helper 签名 ---"
+            codesign -dv /Library/PrivilegedHelperTools/com.banlance.helper 2>&1 | grep -E 'Signature|Identifier' || true
+            echo "--- helper.log 末尾 ---"
+            sudo tail -10 "/Library/Application Support/Banlance/helper.log" 2>&1 || true
+            echo "```"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 清理
+      - name: 清理 Helper
         if: always()
         continue-on-error: true
         run: sudo sh scripts/uninstall-helper.sh || true

@@ -66,7 +66,7 @@ if [ "$IS_APPLE_SILICON" = "1" ]; then
     case "$ARCHS" in
         *arm64*) : ;;
         *)
-            echo "此安装包不含 arm64 Helper（实际架构：$ARCHS）。Apple Silicon 上必须使用 universal 安装包，请到 Releases 下载 universal 版后重试。"
+            echo "此安装包不含 arm64 Helper（实际架构：${ARCHS}）。Apple Silicon 上必须使用 universal 安装包，请到 Releases 下载 universal 版后重试。"
             exit 4
             ;;
     esac
@@ -154,7 +154,7 @@ fi
 
 if [ "$STARTED" = "0" ]; then
     echo "launchctl 启动失败（direct / launcher / legacy / submit 都没能就绪）。"
-    echo "架构：$ARCHS；Apple Silicon：$IS_APPLE_SILICON；签名：$SIG_STATE"
+    echo "架构：${ARCHS}；Apple Silicon：${IS_APPLE_SILICON}；签名：$SIG_STATE"
     echo "--- launchctl print ---"
     launchctl print system/"$LABEL" 2>&1 | head -20
     echo "--- helper.log 末尾 ---"
@@ -168,7 +168,7 @@ if [ "$MODE" = "direct" ] || [ "$MODE" = "launcher" ] || [ "$MODE" = "unsigned" 
 fi
 
 PID=$(launchctl print system/"$LABEL" 2>/dev/null | awk '/^\tpid = /{print $3; exit}')
-echo "Helper 已安装并启动（PID ${PID:-?}；启动方式：$MODE；签名：$SIG_STATE；架构：$ARCHS）"
+echo "Helper 已安装并启动（PID ${PID:-?}；启动方式：${MODE}；签名：${SIG_STATE}；架构：${ARCHS}）"
 if [ "$MODE" = "submit" ]; then
     echo "注意：当前为临时注册（submit），重启电脑后需要在 App 里重新安装一次。"
 fi

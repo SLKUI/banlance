@@ -5,6 +5,34 @@
 > Note: Banlance's capabilities are **determined by runtime probing**, not hard-coded model whitelists. Only the row measured on this machine is marked "verified";
 > every other row describes *expected* behaviour derived from public SMC key facts and the code branches, and can only be upgraded to "verified" after being checked with `banlance-probe` on that hardware.
 
+## 0. Coverage and what "supported" means
+
+"Supported" here means three things: **it installs** (any Intel / Apple silicon, macOS 13+), **it runs** (all read-only features work without the helper),
+and **capabilities are shown as probed** (anything unwritable is labelled as degraded instead of pretending to succeed). It does **not** mean
+"every model can write the SMC" — write capability depends on hardware keys, which no code can promise.
+
+| Dimension | Verified on hardware | Verified on CI VMs only | Unverified |
+|---|---|---|---|
+| Apple silicon (M1–M4) | None | macOS 15 / 26 arm64 runners: unit tests, build, signing assertions, helper install and launchd start path | SMC charging / fan writes (runners have no hardware) |
+| Intel T2 | MacBookPro16,1 / macOS 26.7.3: reads, probing, charge-limit write, independent dual-fan writes (measured by the maintainer) | macOS 15 / 26 x86_64 runners: same as left | — |
+| Older Intel models (with `FS!`) | None | Build and signing | Real-hardware behaviour of the `FS!` read-modify-write branch |
+| macOS 13 / 14 | None | None (GitHub retired those runner images) | Everything |
+| Battery-less / fanless models | None | Build and signing | UI degradation behaviour |
+
+Why not "every model verified on hardware": that needs a device pool covering M1/M2/M3/M4, every Intel generation and macOS 13–27, which a free
+one-person project does not have. The strategy is therefore **runtime probing + explicit degradation + a matrix that keeps getting filled in**,
+not a claim that everything is verified everywhere.
+
+### Add your machine to the matrix
+
+On any machine (read-only, no admin rights needed):
+
+```sh
+sh /Applications/Banlance.app/Contents/Resources/support-report.sh > ~/Desktop/support-report.txt
+```
+
+The first block is a table row you can paste straight into this file; the second block holds the facts for troubleshooting.
+
 ## 1. Status legend
 
 - **Verified (hardware)**: actually run on this machine in this delivery, with evidence (readings / build / tests / artifacts).

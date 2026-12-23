@@ -35,7 +35,7 @@ info() { printf '  · %s\n' "$1"; }
 echo "==> 发版断言：$APP"
 
 # 0) 产物存在
-[ -d "$APP" ] || { bad "找不到 $APP（先跑构建脚本）"; exit 1; }
+[ -d "$APP" ] || { bad "找不到 ${APP}（先跑构建脚本）"; exit 1; }
 [ -f "$HELPER" ] || { bad "包里缺 Helper：$HELPER_REL"; exit 1; }
 [ -f "$APP_BIN" ] || { bad "包里缺主程序"; exit 1; }
 
@@ -43,12 +43,10 @@ echo "==> 发版断言：$APP"
 ARCHS_APP="$(/usr/bin/lipo -archs "$APP_BIN" 2>/dev/null || echo unknown)"
 ARCHS_HELPER="$(/usr/bin/lipo -archs "$HELPER" 2>/dev/null || echo unknown)"
 for need in $NEEDS; do
-    case "$ARCHS_APP" in *"$need"*) : ;; *) bad "主程序缺 $need 切片（实际：$ARCHS_APP）";; esac
-    case "$ARCHS_HELPER" in *"$need"*) : ;; *) bad "Helper 缺 $need 切片（实际：$ARCHS_HELPER）";; esac
+    case "$ARCHS_APP" in *"$need"*) : ;; *) bad "主程序缺 $need 切片（实际：${ARCHS_APP}）";; esac
+    case "$ARCHS_HELPER" in *"$need"*) : ;; *) bad "Helper 缺 $need 切片（实际：${ARCHS_HELPER}）";; esac
 done
-case "$ARCHS_APP$ARCHS_HELPER" in
-    *"$(echo "$NEEDS" | awk '{print $1}')"*) ok "架构（期望 $EXPECT）：主程序 [$ARCHS_APP] / Helper [$ARCHS_HELPER]" ;;
-esac
+ok "架构（期望 ${EXPECT}）：主程序 [$ARCHS_APP] / Helper [$ARCHS_HELPER]"
 
 # 2) 签名存在性（这是 Apple Silicon 上「装不上」的第一成因）
 SIG_LINE="$(/usr/bin/codesign -dv "$HELPER" 2>&1 | grep -E '^Signature' || true)"
@@ -87,10 +85,10 @@ else
 fi
 
 # 6) 诊断脚本随包
-if [ -f "$APP/Contents/Resources/diagnose-helper.sh" ]; then
-    ok "包内含 diagnose-helper.sh"
+if [ -f "$APP/Contents/Resources/diagnose-helper.sh" ] && [ -f "$APP/Contents/Resources/support-report.sh" ]; then
+    ok "包内含 diagnose-helper.sh 与 support-report.sh"
 else
-    bad "包内缺 diagnose-helper.sh（用户报障时需要）"
+    bad "包内缺 diagnose-helper.sh 或 support-report.sh（用户报障与回填矩阵时需要）"
 fi
 
 # 7) 版本号一致

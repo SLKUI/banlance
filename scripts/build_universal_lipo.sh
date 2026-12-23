@@ -56,6 +56,7 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 cp "$ROOT/scripts/install-helper.sh" "$APP/Contents/Resources/install-helper.sh"
 cp "$ROOT/scripts/uninstall-helper.sh" "$APP/Contents/Resources/uninstall-helper.sh"
 cp "$ROOT/scripts/diagnose-helper.sh" "$APP/Contents/Resources/diagnose-helper.sh" 2>/dev/null || true
+cp "$ROOT/scripts/support-report.sh" "$APP/Contents/Resources/support-report.sh" 2>/dev/null || true
 chmod 755 "$APP/Contents/Resources/"*.sh
 for doc in LICENSE THIRD_PARTY_NOTICES.md; do
     if [ -f "$ROOT/$doc" ]; then cp "$ROOT/$doc" "$APP/Contents/Resources/$doc"; fi
