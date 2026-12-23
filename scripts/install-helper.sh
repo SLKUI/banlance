@@ -34,10 +34,21 @@ if [ "$(id -u)" != "0" ]; then
     echo "需要管理员权限（root）"
     exit 1
 fi
+APP_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$SRC_ARG/Contents/Info.plist" 2>/dev/null || echo unknown)"
 if [ -z "$SRC_ARG" ] || [ ! -f "$SRC_HELPER" ]; then
-    echo "安装包缺少 Helper 二进制：$SRC_HELPER"
+    echo "安装包缺少 Helper 二进制：${SRC_HELPER}"
+    echo "来源：${SRC_ARG:-（空）}（App 版本 ${APP_VER}）"
+    echo "这通常意味着 App 不完整（解压丢失或被清理工具删过）。请重新下载 universal 的 dmg，把 App 拖进「应用程序」后再试。"
     exit 1
 fi
+SRC_SIZE="$(/usr/bin/stat -f%z "$SRC_HELPER" 2>/dev/null || echo 0)"
+if [ "$SRC_SIZE" -lt 100000 ]; then
+    echo "包内 Helper 只有 ${SRC_SIZE} 字节，明显不完整：${SRC_HELPER}"
+    echo "来源：${SRC_ARG}（App 版本 ${APP_VER}）"
+    echo "请重新下载 universal 的 dmg 覆盖安装后再试。"
+    exit 4
+fi
+echo "安装来源：${SRC_ARG}（App 版本 ${APP_VER}）"
 if [ ! -f "$SRC_PLIST" ]; then
     echo "安装包缺少 launchd 配置文件：$SRC_PLIST"
     exit 1
@@ -66,6 +77,15 @@ if [ "$IS_APPLE_SILICON" = "1" ]; then
     case "$ARCHS" in
         *arm64*) : ;;
         *)
+            if [ "$ARCHS" = "unknown" ]; then
+                echo "无法识别已安装 Helper 的架构（lipo 返回 unknown），已收集证据："
+                echo "  来源 App：${SRC_ARG}（版本 ${APP_VER}）"
+                echo "  源文件：${SRC_HELPER}（${SRC_SIZE} 字节）"
+                echo "  已安装：${DST_HELPER}"
+                echo "  file：$(/usr/bin/file "$DST_HELPER" 2>&1 | head -1)"
+                echo "建议：重新下载 universal 的 dmg，把 App 拖进「应用程序」替换后再试一次；若仍失败，请把以上几行和设置页截图一起发回。"
+                exit 4
+            fi
             echo "此安装包不含 arm64 Helper（实际架构：${ARCHS}）。Apple Silicon 上必须使用 universal 安装包，请到 Releases 下载 universal 版后重试。"
             exit 4
             ;;
