@@ -305,6 +305,11 @@ private struct CapabilityCard: View {
                 }
                 Text(model.helperOnline ? Lt(model.caps.chargeNote) : L("尚未连接 Helper。安装后将执行非破坏性等值写入探测，确认本机是否真的可写。"))
                     .font(.bText(12)).foregroundStyle(Color.bText2).fixedSize(horizontal: false, vertical: true)
+                if model.helperOnline {
+                    Text(smcLine).font(.bText(11.5))
+                        .foregroundStyle(model.caps.smcOpen == false ? Color.bRed.opacity(0.92) : Color.bText3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let err = model.helperState.lastError, !err.isEmpty {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.bRed).font(.system(size: 11))
@@ -322,12 +327,27 @@ private struct CapabilityCard: View {
                 bullet(L("没有 CH0B 的 Intel T2 机型：临时停充（过热 / 航行 / 充满完成）通过把 BCLM 压到当前电量下限实现，恢复时写回上限。"))
                 bullet(L("四个键的用途不同，都是限充通道：BCLM 存上限百分比；CH0B/CH0C（苹果芯片）直接停充；CHWA 是充电功率/80% 原生上限开关；ACEN/CH0I 控制适配器是否供电（用于放电）。"))
                 if !model.caps.ch0bAvailable && !model.caps.chwaAvailable {
-                    bullet(L("本机未暴露 CH0B/CH0C 与 CHWA（属苹果芯片/新款机型通道），已自动跳过，不影响 BCLM 限充；检测到可用键时会自动启用。"))
+                    if model.profile.arch == "arm64" {
+                        bullet(L("本机未暴露 CH0B/CH0C 与 CHWA。若上方「SMC 自检」显示无法打开或读不到键表，说明是读取通道受限而非机型不支持。"))
+                    } else {
+                        bullet(L("本机未暴露 CH0B/CH0C 与 CHWA（属苹果芯片/新款机型通道），已自动跳过，不影响 BCLM 限充；检测到可用键时会自动启用。"))
+                    }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    private var smcLine: String {
+        guard let open = model.caps.smcOpen else { return L("SMC 自检：当前 Helper 版本不提供该信息，重新安装 Helper 后可查看") }
+        if !open {
+            let err = model.caps.smcError ?? ""
+            return L("SMC 自检：无法打开 AppleSMC") + (err.isEmpty ? "" : "（\(err)）")
+        }
+        let n = model.caps.smcKeyCount ?? 0
+        if n > 0 { return L("SMC 自检：正常，可读 \(n) 个键") }
+        return L("SMC 自检：已打开，但读不到键表（#KEY）")
     }
 
     private var kindTitle: String {

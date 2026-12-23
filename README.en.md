@@ -15,12 +15,12 @@
 
 ## Download
 
-**Latest: v3.0.7** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
+**Latest: v3.0.8** · **macOS 13 Ventura or later** · universal single package (Intel + Apple silicon) · all features free, no in-app purchases
 
 | Installer | Notes |
 |---|---|
-| [**Banlance-3.0.7-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.7/Banlance-3.0.7-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
-| [Banlance-3.0.7-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.7/Banlance-3.0.7-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
+| [**Banlance-3.0.8-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.8/Banlance-3.0.8-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
+| [Banlance-3.0.8-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.8/Banlance-3.0.8-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
 
 Changelog: **[Releases](https://github.com/SLKUI/banlance/releases)**. The repo **keeps only the latest installer** — older builds are delisted, so always grab the newest one at the top of this page.
 
@@ -41,6 +41,11 @@ Changelog: **[Releases](https://github.com/SLKUI/banlance/releases)**. The repo 
 | Power-hungry apps / processes | Settings |
 |---|---|
 | ![Power-hungry apps](docs/screenshots/05-apps.jpg) | ![Settings](docs/screenshots/06-settings.jpg) |
+
+## What's fixed in v3.0.8 (2026-12-23)
+
+- **"Unsupported" gave no reason (fixed)**: inside the helper, `exists(key)` treated "SMC cannot be opened" and "key absent" as the same false, so any read failure surfaced as "this model is not supported". The capability card now has an SMC self-check line that distinguishes "cannot open AppleSMC (with the exact error)", "OK, N keys readable" and "opened but the key table cannot be read", and the note says whether the channel is closed by the model/OS or blocked at read time.
+- The "does not affect BCLM limiting" hint is now architecture-aware and no longer talks about Intel BCLM on Apple silicon.
 
 ## What's fixed in v3.0.7 (2026-12-23)
 

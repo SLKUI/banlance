@@ -76,6 +76,11 @@ public struct Capabilities: Codable, Equatable {
     public var acenWritable: Bool = false
     public var helperInstalled: Bool = false
     public var dylib: String = ""
+    // SMC 自检：区分「键不存在」与「SMC 根本读不到」，避免把所有失败都显示成「不支持」
+    // 用可选类型：旧版 Helper 不返回这三个字段时解码不会失败（新 App 配旧 Helper 仍可用）
+    public var smcOpen: Bool?
+    public var smcError: String?
+    public var smcKeyCount: Int?
 
     public init() {}
 }
@@ -163,7 +168,7 @@ public struct HelperState: Codable, Equatable {
 }
 
 public enum HelperConstants {
-    public static let version = "3.0.7"
+    public static let version = "3.0.8"
     public static let socketPath = "/var/run/banlance.sock"
     public static let installDir = "/Library/Application Support/Banlance"
     public static let helperBinaryPath = "/Library/PrivilegedHelperTools/com.banlance.helper"

@@ -21,6 +21,18 @@ final class ChargeWriter {
     /// 启动时调用。先只读探测键；`probeWrites` 为 true 时用"写回原值"的方式探测是否可写（非破坏性）。
     func detect(profile: SystemProfile, probeWrites: Bool) {
         var c = Capabilities()
+        // SMC 自检：先确保连接打开，把失败原因留在能力里，避免「读不到」被当成「键不存在」
+        if !smc.isOpen {
+            do { try smc.open() } catch { c.smcError = String(describing: error); logHandler?("充电探测：SMC 打开失败 —— \(error)") }
+        }
+        c.smcOpen = smc.isOpen
+        if c.smcOpen == true {
+            if let kc = try? smc.readBytes("#KEY").bytes, kc.count == 4 {
+                c.smcKeyCount = (Int(kc[0]) << 24) | (Int(kc[1]) << 16) | (Int(kc[2]) << 8) | Int(kc[3])
+            }
+        } else if (c.smcError ?? "").isEmpty {
+            c.smcError = "AppleSMC 未打开"
+        }
         c.model = profile.model
         c.chip = profile.chip
         c.osVersion = profile.osVersion
@@ -88,6 +100,15 @@ final class ChargeWriter {
             } else {
                 c.chargeKind = .none
                 c.chargeNote = "未检测到 BCLM / CH0B / CH0C 充电控制键"
+            }
+        }
+        if c.chargeKind == .none {
+            if c.smcOpen != true {
+                c.chargeNote = "SMC 无法打开（\(c.smcError ?? "")），因此读不到任何限充键；这不是机型不支持，请导出诊断发作者"
+            } else if (c.smcKeyCount ?? 0) > 0 {
+                c.chargeNote = "SMC 正常（可读 \(c.smcKeyCount ?? 0) 个键），但本机未暴露 BCLM / CH0B / CHWA / CH0I —— 属机型或系统未开放限充通道"
+            } else {
+                c.chargeNote = "SMC 已打开但读不到键表（#KEY 读取失败），可能是权限或系统限制；请导出诊断发作者"
             }
         }
         self.caps = c

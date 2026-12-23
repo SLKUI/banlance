@@ -13,12 +13,12 @@
 
 ## 下载
 
-**最新版 v3.0.7** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
+**最新版 v3.0.8** · **macOS 13 Ventura 及以上** · Intel / Apple 芯片通用（universal 单包） · 全部功能免费，无内购
 
 | 安装包 | 说明 |
 |---|---|
-| [**Banlance-3.0.7-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.7/Banlance-3.0.7-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
-| [Banlance-3.0.7-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.7/Banlance-3.0.7-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
+| [**Banlance-3.0.8-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.8/Banlance-3.0.8-macOS-universal.dmg) | **推荐**，7.6 MB，双击挂载后拖进「应用程序」 |
+| [Banlance-3.0.8-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.8/Banlance-3.0.8-macOS-universal.zip) | 免挂载备选，6.8 MB，解压得到 `.app` |
 
 更新日志见 **[Releases](https://github.com/SLKUI/banlance/releases)**。仓库**只保留最新版安装包**，旧版本已下架——请始终下载本页顶部的最新版。
 
@@ -39,6 +39,11 @@
 | 耗电 App / 进程 | 设置 |
 |---|---|
 | ![耗电 App](docs/screenshots/05-apps.jpg) | ![设置](docs/screenshots/06-settings.jpg) |
+
+## v3.0.8 修复（2026-12-23）
+
+- **充电能力显示「不支持」时看不出原因（已修）**：Helper 内部 `exists(key)` 会把「SMC 根本打不开」和「这个键不存在」都算成 false，于是任何读取失败都显示成「机型不支持」。现在能力卡新增「SMC 自检」一行：分别显示「无法打开 AppleSMC（附具体错误）」「正常，可读 N 个键」「已打开但读不到键表」，并在说明里写清是「机型/系统未开放限充通道」还是「读取通道受限」。
+- 苹果芯片上「不影响 BCLM 限充」这句误导向的提示已按架构区分，不再对 Apple 芯片机器讲 Intel 的 BCLM。
 
 ## v3.0.7 修复（2026-12-23）
 

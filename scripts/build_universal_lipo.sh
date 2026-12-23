@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 APP_NAME="Banlance"
-VERSION="3.0.7"
+VERSION="3.0.8"
 DIST="$ROOT/dist"
 APP="$DIST/$APP_NAME.app"
 UNI="$ROOT/.build-universal"
