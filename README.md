@@ -9,6 +9,7 @@
 [![下载次数](https://img.shields.io/github/downloads/SLKUI/banlance/total?label=%E4%B8%8B%E8%BD%BD%E6%AC%A1%E6%95%B0&color=4c8eda)](https://github.com/SLKUI/banlance/releases)
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)](#下载)
 [![License: MIT](https://img.shields.io/github/license/SLKUI/banlance)](LICENSE)
+[![CI](https://github.com/SLKUI/banlance/actions/workflows/ci.yml/badge.svg)](https://github.com/SLKUI/banlance/actions/workflows/ci.yml)
 
 ## 下载
 

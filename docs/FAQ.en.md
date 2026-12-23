@@ -23,6 +23,13 @@ so launchd validates a platform-signed binary while the helper still execs with 
 installer now fails with a clear message instead of failing silently.
 If it still won't install, run `sh scripts/diagnose-helper.sh` (read-only, no admin needed) and paste the output into an issue.
 
+**Q2c: Why not buy an Apple Developer account and notarise the app?**
+The project is free and earns nothing, so it does not join the $99/year developer programme. The cost is two things: the first launch needs
+**right-click → Open** in Finder, and the helper can only be ad-hoc signed. That is also exactly why v3.0.4 broke on Apple silicon.
+Two free defences cover it now: the installer branches by architecture (never strips the signature on Apple silicon), and CI runs the release
+assertions on an Apple silicon runner (architecture slices, signature validity, bundled script version, version consistency — see `BUILD.md` section 7).
+If "double-click and it opens, no right-click" ever becomes necessary, that is the point to consider Developer ID + notarisation + `SMAppService`.
+
 **Q3: Does installing the helper store my password?**
 No. The script uses the system's `osascript … with administrator privileges` prompt, so the password is handled only by macOS.
 After installation the helper stays resident until you uninstall it from Settings or run the uninstall script manually.

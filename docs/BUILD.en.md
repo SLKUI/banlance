@@ -102,3 +102,26 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 Distribution notes for Windows: an unsigned exe triggers SmartScreen ("Windows protected your PC") on first run — click "More info → Run anyway"; public distribution needs a code-signing certificate (EV/OV), with `signtool sign /fd sha256 /tr <timestamp> /td sha256` applied to both the exe and the installer.
+
+## 7. Release assertions and CI (since v3.0.5)
+
+The last step of a release is `scripts/check-release.sh`. Both build scripts call it automatically and abort with `exit 1` if any assertion fails:
+
+| Assertion | Why it exists |
+|---|---|
+| App and helper are both universal (x86_64 + arm64) | A missing arm64 slice means it cannot install on Apple silicon |
+| The helper must carry a code signature | "code object is not signed at all" makes it unexecutable on arm64 (the real v3.0.4 incident) |
+| Helper and app pass `--strict` verification | Catches signatures invalidated by lipo, replacement or archiving |
+| The bundled `install-helper.sh` contains the architecture branch | Prevents shipping the old script inside a new build |
+| `remove-signature` appears only in the Intel branch | Same reason |
+| The bundle contains `diagnose-helper.sh` | Users must be able to run it when reporting |
+| `Info.plist` version matches the script's `VERSION` | Prevents a bundle/tag version mismatch |
+
+Run it manually: `sh scripts/check-release.sh dist universal` (pass `x86_64` / `arm64` for single-architecture builds).
+
+CI (`.github/workflows/ci.yml`) runs on the **Apple silicon `macos-15` runner**, because the development machine is Intel and arm64 problems always look green locally:
+
+- `build-arm64`: unit tests → universal build → release assertions → upload dmg/zip;
+- `helper-smoke`: installs the helper with `sudo` and prints `launchctl print`, the installed helper's signature and `helper.log`, so you can see whether it took the `direct` or `launcher` path. The job is marked `continue-on-error` because the runner is a VM without an SMC — it provides evidence, not a gate.
+
+> When your only machine is Intel, trust the `helper-smoke` log from CI over a green local build for anything involving binaries or signing.

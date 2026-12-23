@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-arm64:
+    name: 构建 + 发版断言（Apple silicon）
+    runs-on: macos-15   # Apple silicon (M 系列) runner
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 环境信息
+        run: |
+          sw_vers
+          echo "arch: $(uname -m)"
+          swift --version
+
+      - name: 单元测试
+        run: sh scripts/run_tests.sh
+
+      - name: 构建 universal 包
+        run: sh scripts/build_universal_lipo.sh
+
+      - name: 发版断言（架构 / 签名 / 包内脚本 / 版本号）
+        run: sh scripts/check-release.sh dist universal
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: Banlance-universal
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+
+  helper-smoke:
+    name: Helper 安装冒烟（arm64，允许失败）
+    runs-on: macos-15
+    timeout-minutes: 25
+    needs: build-arm64
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 构建 .app
+        run: sh scripts/build_universal_lipo.sh
+
+      - name: 安装 Helper 并记录启动方式
+        continue-on-error: true
+        run: |
+          set +e
+          sudo sh scripts/install-helper.sh "$PWD/dist/Banlance.app"
+          echo "install-helper 退出码：$?"
+          echo "----- launchctl -----"
+          sudo launchctl print system/com.banlance.helper 2>&1 | head -25
+          echo "----- 已安装 Helper 签名 -----"
+          codesign -dv /Library/PrivilegedHelperTools/com.banlance.helper 2>&1 | grep -E 'Signature|Identifier' || true
+          codesign --verify --strict /Library/PrivilegedHelperTools/com.banlance.helper 2>&1 || true
+          echo "----- 套接字 -----"
+          ls -l /var/run/banlance.sock 2>&1 || true
+          echo "----- helper.log -----"
+          sudo tail -30 "/Library/Application Support/Banlance/helper.log" 2>&1 || true
+
+      - name: 清理
+        if: always()
+        continue-on-error: true
+        run: sudo sh scripts/uninstall-helper.sh || true

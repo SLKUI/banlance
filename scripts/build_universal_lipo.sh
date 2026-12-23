@@ -80,6 +80,9 @@ cp "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/使用前必读/" 2>/dev/null || true
 hdiutil create -volname "衡 Banlance $VERSION (Universal)" -srcfolder "$STAGE" -ov -format UDZO -quiet "$DMG"
 rm -rf "$STAGE"
 
+step "发版断言"
+sh "$ROOT/scripts/check-release.sh" "$DIST" || { printf '\033[31m发版断言未通过，已中止\033[0m\n'; exit 1; }
+
 step "完成"
 echo "应用：$APP"
 echo "压缩包：$ZIP"

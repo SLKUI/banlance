@@ -102,3 +102,26 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
 Windows 版的分发说明：未签名 exe 首次运行会触发 SmartScreen「Windows 已保护你的电脑」→ 点「更多信息 → 仍要运行」；正式分发需购买代码签名证书（EV/OV），对 exe 与安装包执行 `signtool sign /fd sha256 /tr <时间戳> /td sha256`。
+
+## 7. 发版断言与 CI（v3.0.5 起）
+
+发版流程最后一步是 `scripts/check-release.sh`，两个构建脚本都会自动调用它，任何一条不满足就 `exit 1` 中止打包：
+
+| 断言 | 为什么存在 |
+|---|---|
+| 主程序与 Helper 都是 universal（x86_64 + arm64） | 缺 arm64 切片 = Apple Silicon 装不上 |
+| Helper 必须带代码签名 | `code object is not signed at all` 在 arm64 上等于无法执行（v3.0.4 的真实事故） |
+| Helper / App 签名 `--strict` 可校验 | 捕捉 lipo、替换、压缩后签名失效 |
+| 包内 `install-helper.sh` 含架构分流 | 防止旧脚本被打进新包 |
+| `remove-signature` 只出现在 Intel 分支 | 同上 |
+| 包内含 `diagnose-helper.sh` | 用户报障时要能直接跑 |
+| `Info.plist` 版本号与脚本 `VERSION` 一致 | 防止包内版本与 tag 不一致 |
+
+手动跑：`sh scripts/check-release.sh dist universal`（单架构构建传 `x86_64` / `arm64`）。
+
+CI（`.github/workflows/ci.yml`）跑在 **Apple silicon 的 `macos-15` runner** 上，因为开发机是 Intel，arm64 的问题在本地永远是绿的：
+
+- `build-arm64`：跑单元测试 → 构建 universal 包 → 跑发版断言 → 上传 dmg/zip；
+- `helper-smoke`：`sudo` 安装 Helper，打印 `launchctl print`、已安装 Helper 的签名与 `helper.log`，用来观察实际走的是 `direct` 还是 `launcher`。这个 job 标了 `continue-on-error`，因为 runner 是无 SMC 的虚拟机，它只提供证据、不阻断构建。
+
+> 本机只有 Intel 时，改完任何涉及二进制或签名的东西，请以 CI 的 `helper-smoke` 日志为准，别以本地绿灯为准。

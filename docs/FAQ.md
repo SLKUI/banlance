@@ -21,6 +21,12 @@ v3.0.5 起安装脚本改为按架构分流：Apple Silicon 上只修复签名�
 同时加了 arm64 切片校验，纯 Intel 安装包在 M 芯片上会直接给出明确提示，而不是静默失败。
 若仍装不上，运行 `sh scripts/diagnose-helper.sh`（只读、不需要管理员权限），把输出贴到 issue。
 
+**Q2c：为什么不买 Apple Developer 账号做签名和公证？**
+项目免费、无收入，不走每年 99 美元的开发者计划。代价有两个：首次打开需要在访达里「右键 → 打开」；Helper 只能用 ad-hoc 签名。
+这也正是 v3.0.4 在 Apple Silicon 上翻车的原因。目前靠两条免费防线兜住：安装脚本按架构分流（Apple Silicon 上绝不删签名），
+以及 CI 在 Apple silicon runner 上跑发版断言（架构切片、签名有效性、包内脚本版本、版本号一致性，见 `BUILD.md` 第 7 节）。
+将来若需要「双击即开、无需右键」，再考虑 Developer ID + 公证 + `SMAppService`。
+
 **Q3：安装 Helper 时会不会保存我的密码？**
 不会。脚本通过系统 `osascript … with administrator privileges` 弹出系统授权框，密码只由 macOS 处理。
 安装后 Helper 常驻直到你在设置页卸载，或手动执行卸载脚本。

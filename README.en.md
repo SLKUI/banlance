@@ -9,6 +9,7 @@
 [![Total downloads](https://img.shields.io/github/downloads/SLKUI/banlance/total?label=downloads&color=4c8eda)](https://github.com/SLKUI/banlance/releases)
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)](#download)
 [![License: MIT](https://img.shields.io/github/license/SLKUI/banlance)](LICENSE)
+[![CI](https://github.com/SLKUI/banlance/actions/workflows/ci.yml/badge.svg)](https://github.com/SLKUI/banlance/actions/workflows/ci.yml)
 
 > The screenshots below show the Chinese UI. The app is fully bilingual — switch to English under Settings → Appearance / Language.
 

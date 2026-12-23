@@ -1,0 +1,68 @@
+name: Helper 装不上 / 装完离线
+description: Apple Silicon 上特权 Helper 安装失败或状态一直是离线
+title: "[Helper] "
+labels: ["helper-install"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先试一步：打开 App → 设置 → 特权 Helper → 点「安装并授权」，输入一次开机密码。
+        已经装过旧版本的话，重装一次通常就能修好（安装脚本会先停掉旧服务再装新的）。
+        仍然不行，请按下表填写，越具体越好。
+
+  - type: input
+    id: mac-model
+    attributes:
+      label: 机型与芯片
+      description: 苹果菜单 → 关于本机，把「芯片」那一行抄过来，例如「Apple M2 Pro」
+      placeholder: Apple M2 Pro / Intel Core i9
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS 版本
+      description: 关于本机里显示的系统版本，例如 26.2
+      placeholder: "26.2"
+    validations:
+      required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: Banlance 版本
+      description: App 内「关于」页或安装包文件名，例如 3.0.5
+      placeholder: "3.0.5"
+    validations:
+      required: true
+
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 看到的现象
+      description: 例如「点安装后弹密码框，输完提示安装失败」「装完一直显示离线」「提示未在 15 秒内就绪」
+      placeholder: 点「安装并授权」→ 输入密码 → 提示：……
+    validations:
+      required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: 诊断报告（可选但强烈建议）
+      description: |
+        在终端里执行下面这一行，然后把生成的文件拖进这个输入框上传：
+        sh /Applications/Banlance.app/Contents/Resources/diagnose-helper.sh > ~/Desktop/helper-report.txt
+        报告是只读采集，不含序列号、不含个人文件。
+      placeholder: 把 ~/Desktop/helper-report.txt 拖到这里
+    validations:
+      required: false
+
+  - type: input
+    id: install-way
+    attributes:
+      label: 安装方式（若安装脚本有输出，请填「启动方式」那一行）
+      description: 例如「direct」「launcher」「unsigned」「未看到输出」
+      placeholder: direct
+    validations:
+      required: false
