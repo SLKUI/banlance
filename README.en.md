@@ -19,8 +19,8 @@
 
 | Installer | Notes |
 |---|---|
-| [**Banlance-3.0.6-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
-| [Banlance-3.0.6-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
+| [**Banlance-3.0.6-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.dmg) | **Recommended**, 8.0 MB — mount and drag into Applications |
+| [Banlance-3.0.6-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.6/Banlance-3.0.6-macOS-universal.zip) | No mounting needed, 7.2 MB — unzip to get the `.app` |
 
 Changelog: **[Releases](https://github.com/SLKUI/banlance/releases)**. The repo **keeps only the latest installer** — older builds are delisted, so always grab the newest one at the top of this page.
 
