@@ -24,7 +24,7 @@
 
 - **首次打开**：当前为 ad-hoc 签名、未经 Apple 公证，系统会拦截一次 —— 在访达里对 App **右键 → 打开**即可放行。
 - **控制权限**：启动后进「设置 → 特权 Helper → 安装」，输一次管理员密码（装为 LaunchDaemon），风扇调速与充电上限才会真正写入 SMC。
-- **系统要求**：macOS 13 Ventura 及以上，**不支持 macOS 12**——菜单栏外壳用的 `MenuBarExtra` / `Window` / `AppIntents` 最低就是 13.0，降到 12 会报 64 个编译错误（详见 [FAQ Q21b](docs/FAQ.md)）。
+- **系统要求**：macOS 13 Ventura 及以上。
 - **芯片**：同一份安装包同时含 `x86_64` 与 `arm64`，Apple silicon（M1–M4）与 Intel（T2 及传统机型）共用；发版前由 `scripts/check-release.sh` 断言两个切片都在。
 - **Windows**：仓库 `windows/` 仅含源码，**暂无 Windows 安装包**。
 

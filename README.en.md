@@ -26,7 +26,7 @@ Older versions, full changelogs and previous builds: **[Releases](https://github
 
 - **First launch**: the build is ad-hoc signed and not notarized by Apple, so Gatekeeper blocks it once — in Finder, **right-click the app → Open** to allow it.
 - **Control access**: after launching, go to Settings → Privileged Helper → Install and enter your admin password once (it installs as a LaunchDaemon). Until then the app runs read-only and cannot write fan speeds or charge limits to the SMC.
-- **System requirement**: macOS 13 Ventura or later; **macOS 12 is not supported** — the menu-bar shell uses `MenuBarExtra` / `Window` / `AppIntents`, which start at 13.0; lowering the deployment target yields 64 compile errors (see [FAQ Q21b](docs/FAQ.en.md)).
+- **System requirement**: macOS 13 Ventura or later.
 - **Chips**: one package carries both `x86_64` and `arm64`, shared by Apple silicon (M1–M4) and Intel (T2 and older); `scripts/check-release.sh` asserts both slices exist before any release.
 - **Windows**: only source code lives in `windows/` — **no Windows installer yet**.
 

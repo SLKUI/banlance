@@ -13,10 +13,7 @@ and **capabilities are shown as probed** (anything unwritable is labelled as deg
 
 ### 0.1 OS versions
 
-**The floor is macOS 13 Ventura; macOS 12 Monterey is not supported.** That is a hard limit: the shell uses `MenuBarExtra`, `Window`,
-`openWindow` and `AppIntents`, all requiring 13.0. A 12.0 deployment target was measured to produce 64 compile errors, all in the shell,
-zero in the core SMC engine. Supporting 12 would mean rewriting the whole menu-bar shell in AppKit, and Monterey no longer receives
-security updates, so the regression risk outweighs the benefit (see FAQ Q21b).
+The floor is **macOS 13 Ventura**. Builds target 13.0, so every API's availability is enforced by the compiler; newer systems are handled by runtime probing + degradation.
 
 | OS version | How it is verified | Result |
 |---|---|---|
