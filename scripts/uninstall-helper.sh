@@ -34,9 +34,11 @@ pkill -f "PrivilegedHelperTools/com.banlance.helper" >/dev/null 2>&1 || true
 sleep 0.5
 
 # 3) 删除文件（含 /bin/sh 启动器与 plist 备份）
+# 用 rm -rf：残留的同名目录/符号链接会让 rm -f 静默失败，随后重装时 install 把文件拷进目录，
+# lipo 读到目录 → 报「实际架构：unknown」
 rm -f /Library/LaunchDaemons/com.banlance.helper.plist
-rm -f /Library/PrivilegedHelperTools/com.banlance.helper
-rm -f /Library/PrivilegedHelperTools/com.banlance.helper.launcher
+rm -rf /Library/PrivilegedHelperTools/com.banlance.helper
+rm -rf /Library/PrivilegedHelperTools/com.banlance.helper.launcher
 rm -f /var/run/banlance.sock /var/run/banlance.lock
 rm -rf "$DIR"
 
