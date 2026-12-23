@@ -66,8 +66,20 @@ sleep 0.5
 install -d -o root -g wheel -m 0755 /Library/PrivilegedHelperTools
 install -d -o root -g wheel -m 0755 /Library/LaunchDaemons
 install -d -o root -g "$ADMIN_GID" -m 0750 "$DIR"
+# 目标位置若残留同名目录 / 符号链接（旧版本或手工清理留下的），install 会把文件拷进目录内部，
+# 随后 lipo 读到的是目录 → 报「实际架构：unknown」。先清掉这类残留。
+for _p in "$DST_HELPER" "$DST_PLIST"; do
+    if [ -e "$_p" ] && [ ! -f "$_p" ]; then
+        echo "清理目标位置的残留（不是普通文件）：$_p"
+        rm -rf "$_p"
+    fi
+done
 install -o root -g wheel -m 0755 "$SRC_HELPER" "$DST_HELPER"
 install -o root -g wheel -m 0644 "$SRC_PLIST" "$DST_PLIST"
+if [ ! -f "$DST_HELPER" ]; then
+    echo "安装后目标不是普通文件：$DST_HELPER（file：$(/usr/bin/file "$DST_HELPER" 2>&1 | head -1)）"
+    exit 4
+fi
 xattr -cr "$DST_HELPER" 2>/dev/null || true
 rm -f /var/run/banlance.sock /var/run/banlance.lock "$DST_LAUNCHER"
 
