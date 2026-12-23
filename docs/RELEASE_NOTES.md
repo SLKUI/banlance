@@ -1,5 +1,28 @@
 # 更新日志（Release Notes）
 
+> 3.0.1 – 3.0.4 的逐版说明目前写在 README 的版本小节里；本文件自 3.0.5 起同步维护。
+
+## 3.0.5 — 2026-12（待发布）
+
+修复版，无界面改动。
+
+### 修复
+
+- **Apple Silicon 无法安装特权 Helper**：旧安装脚本为绕开 macOS 26 launchd 对 ad-hoc 守护进程的 EIO(5) 拒绝，会执行 `codesign --remove-signature`。Intel 允许执行无签名二进制，但 Apple silicon 内核强制要求有效签名，去签名后 Helper 启动即被终止，表现为「安装后一直离线」「未在 15 秒内就绪」。现按架构分流：Apple Silicon 上只修复签名、绝不删除；新增 `/bin/sh` 启动器方式，launchd 校验平台签名的 `/bin/sh`，Helper 由 sh exec，签名完整保留；`remove-signature` 仅保留为 Intel 末级兜底。
+- **架构不匹配不再静默失败**：Apple Silicon 上使用纯 Intel 安装包时直接提示更换 universal 版。
+- **安装成功判据**：由「launchctl bootstrap 返回 0」改为「套接字 + 令牌就绪」，避免「命令成功但服务没起来」的假成功。
+
+### 新增
+
+- `scripts/diagnose-helper.sh`：只读诊断脚本（无需管理员权限），一条命令收集架构、签名、launchd 注册、套接字、日志与崩溃报告。
+- 安装失败时输出架构、Apple Silicon 标志、签名状态、`launchctl print` 与 `helper.log` 末尾。
+- 卸载脚本同步清理 `/bin/sh` 启动器与 `launchctl submit` 临时注册。
+
+### 验证
+
+- 已在 Intel（MacBookPro16,1 / macOS 26.7.3）验证：脚本语法、签名修复、plist 改写、启动器 exec、诊断脚本实跑。
+- **Apple Silicon 真机验证待补**：需在 M 芯片机器上执行 `sudo sh scripts/install-helper.sh /Applications/Banlance.app`，确认输出中出现 `启动方式：direct` 或 `launcher`（不应出现 `unsigned`）。
+
 ## 1.0.0 — 2026-12-21
 
 首个公开版本：**「衡 Banlance」macOS 原生电池健康与散热控制中心**（MIT，自研实现，无第三方运行时代码）。

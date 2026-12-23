@@ -163,7 +163,7 @@ public struct HelperState: Codable, Equatable {
 }
 
 public enum HelperConstants {
-    public static let version = "3.0.4"
+    public static let version = "3.0.5"
     public static let socketPath = "/var/run/banlance.sock"
     public static let installDir = "/Library/Application Support/Banlance"
     public static let helperBinaryPath = "/Library/PrivilegedHelperTools/com.banlance.helper"

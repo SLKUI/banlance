@@ -37,6 +37,16 @@
 |---|---|
 | ![耗电 App](docs/screenshots/05-apps.jpg) | ![设置](docs/screenshots/06-settings.jpg) |
 
+## v3.0.5 修复（2026-12，待发布）
+
+- **Apple Silicon 装不上 Helper（关键修复）**：v3.0.4 及更早的安装脚本会执行 `codesign --remove-signature`，用来绕开 macOS 26 launchd 对 ad-hoc 守护进程的 EIO(5) 拒绝。这在 Intel 上无害，但 Apple Silicon 内核要求可执行文件带有效签名，签名被删后 Helper 一启动就被系统终止，表现就是「装完一直离线 / 未在 15 秒内就绪」。现改为按架构分流：Apple Silicon 上只修复签名、绝不删除，并新增 `/bin/sh` 启动器方式（launchd 校验平台签名的 `/bin/sh`，Helper 由 sh exec，签名完整保留）；`remove-signature` 仅作为 Intel 的末级兜底。
+- **安装包架构校验**：Apple Silicon 上用纯 Intel 安装包会直接提示「请下载 universal 版」，不再静默失败。
+- **安装成功判据**：从「bootstrap 返回 0」改为「套接字 + 令牌就绪」；失败时打印架构、签名状态、`launchctl print` 与 `helper.log` 末尾，便于定位。
+- **新增 `scripts/diagnose-helper.sh`**：只读诊断脚本，不需要管理员权限，一条命令收集 Helper 安装与运行证据。
+- **卸载清理**：`uninstall-helper.sh` 同步清理启动器与 `launchctl submit` 临时注册。
+
+> 本版安装包随 v3.0.5 Release 发布；发布前请继续使用下方 v3.0.4 安装包。
+
 ## v3.0.4 更新（2026-12）
 
 - **功率分流图**：按 AlDente 风格重做——电源 → 电脑 → 漏斗形分叉体 → 芯片 / 电池，流光沿整条路径向右流动，尾端与芯片、电池图标同高；插电与电池供电两套图分别绘制，分叉比例随实际供电变化。

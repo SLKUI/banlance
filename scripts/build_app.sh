@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 
 APP_NAME="Banlance"
-VERSION="1.0.0"
+VERSION="3.0.5"
 DIST="$ROOT/dist"
 APP="$DIST/$APP_NAME.app"
 UNIVERSAL=0
@@ -100,7 +100,8 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 # 安装/卸载脚本与许可/说明文档随包附带（App 内「关于」页据此展示并调用）
 cp "$ROOT/scripts/install-helper.sh" "$APP/Contents/Resources/install-helper.sh"
 cp "$ROOT/scripts/uninstall-helper.sh" "$APP/Contents/Resources/uninstall-helper.sh"
-chmod 755 "$APP/Contents/Resources/install-helper.sh" "$APP/Contents/Resources/uninstall-helper.sh"
+cp "$ROOT/scripts/diagnose-helper.sh" "$APP/Contents/Resources/diagnose-helper.sh" 2>/dev/null || true
+chmod 755 "$APP/Contents/Resources/"*.sh
 for doc in LICENSE THIRD_PARTY_NOTICES.md; do
     if [ -f "$ROOT/$doc" ]; then cp "$ROOT/$doc" "$APP/Contents/Resources/$doc"; fi
 done

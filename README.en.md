@@ -39,6 +39,16 @@ Older versions, full changelogs and previous builds: **[Releases](https://github
 |---|---|
 | ![Power-hungry apps](docs/screenshots/05-apps.jpg) | ![Settings](docs/screenshots/06-settings.jpg) |
 
+## What's new in v3.0.5 (Dec 2026, pending release)
+
+- **Helper fails to install on Apple silicon (critical fix)**: up to v3.0.4 the install script ran `codesign --remove-signature` to work around launchd on macOS 26 rejecting ad-hoc daemons with EIO(5). That is harmless on Intel, but the Apple silicon kernel requires every executable to carry a valid signature — once it is stripped, the helper is killed the moment it starts, showing up as "installed but always offline" / "not ready within 15 seconds". The script now branches by architecture: on Apple silicon it only repairs the signature and never removes it, and adds a `/bin/sh` launcher (launchd validates the platform-signed `/bin/sh`, the helper is exec'd by it with its own signature intact); `remove-signature` remains only as an Intel last resort.
+- **Architecture check for installers**: an Intel-only installer on Apple silicon now fails with a clear "use the universal build" message instead of failing silently.
+- **Success criterion**: installation now counts as successful only when the socket and token are ready, not merely when `bootstrap` returns 0; on failure the script prints architecture, signature state, `launchctl print` and the tail of `helper.log`.
+- **New `scripts/diagnose-helper.sh`**: a read-only diagnostic (no admin rights needed) that collects helper install and runtime evidence in one command.
+- **Cleaner uninstall**: `uninstall-helper.sh` now also removes the launcher and any `launchctl submit` registration.
+
+> The v3.0.5 installers ship with the v3.0.5 Release; until then, keep using the v3.0.4 download above.
+
 ## What's new in v3.0.4 (Dec 2026)
 
 - **Power-flow diagram**: redrawn AlDente-style — adapter → computer → funnel-shaped split → chip / battery, with light flowing left to right along the whole path; plugged-in and on-battery states are drawn separately and the split ratio follows the real power draw.

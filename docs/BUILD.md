@@ -40,8 +40,8 @@ sh scripts/build_universal.sh    # Universal（需完整 Xcode；本机仅 CLT�
 | 产物 | 说明 |
 |---|---|
 | `dist/Banlance.app` | 应用包（含 `Contents/Library/PrivilegedHelperTools/com.banlance.helper` 与 `Contents/Library/LaunchDaemons/com.banlance.helper.plist`、安装/卸载脚本、LICENSE、THIRD_PARTY_NOTICES.md） |
-| `dist/Banlance-1.0.0-macOS.zip` | `ditto` 压缩包 |
-| `dist/Banlance-1.0.0-macOS.dmg` | 含 `Applications` 快捷方式与「使用前必读」目录的安装镜像 |
+| `dist/Banlance-3.0.5-macOS.zip` | `ditto` 压缩包 |
+| `dist/Banlance-3.0.5-macOS.dmg` | 含 `Applications` 快捷方式与「使用前必读」目录的安装镜像 |
 
 手动等价命令：
 
@@ -62,7 +62,7 @@ swift build -c release --product banlance-probe   # 只读诊断 CLI
 
 1. 用 Developer ID Application 证书签名：先 `Contents/Library/PrivilegedHelperTools/com.banlance.helper`，再 `.app`（`codesign --force --options runtime --timestamp --sign "Developer ID Application: …"`）。
 2. 把 Helper 安装切换为 `SMAppService.daemon(plistName:)`（macOS 13+）并要求 Helper 与主 App 同一 Team ID、启用 hardened runtime；删除 `osascript` 安装脚本路径（保留为无法注册时的回退）。
-3. `xcrun notarytool submit dist/Banlance-1.0.0-macOS.zip --wait` 并 `xcrun stapler staple dist/Banlance.app`。
+3. `xcrun notarytool submit dist/Banlance-3.0.5-macOS.zip --wait` 并 `xcrun stapler staple dist/Banlance.app`。
 4. 更新源使用 HTTPS，`UpdateFeed.sha256` 对应公证后的 zip；App 内安装前再次 `codesign --verify --deep --strict`。
 5. 每次发布附 `banlance-probe --json` 的支持机型记录与 `VERIFICATION.md` 更新。
 
