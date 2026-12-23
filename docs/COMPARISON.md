@@ -1,5 +1,7 @@
 # 功能对照：衡 Banlance vs AlDente Pro vs Macs Fan Control Pro
 
+**中文** | [English](COMPARISON.en.md)
+
 本文只做**功能维度的客观对照**，便于你按需选择；不评价任何产品的优劣，也不构成推荐。
 竞品信息均来自其公开官网/公开文档的产品说明（检索时点为 2025-12），若对方后续改版请以其官网为准。
 AlDente、Macs Fan Control 等名称与商标归各自所有者所有，本项目与其无关联、未使用其代码、图标或文案。

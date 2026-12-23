@@ -128,8 +128,8 @@ Further reading:
 - [Uninstall and restore defaults](docs/UNINSTALL.en.md) · [中文](docs/UNINSTALL.md)
 - [FAQ and system limitations](docs/FAQ.en.md) · [中文](docs/FAQ.md)
 - [Build, signing, distribution and release cadence](docs/BUILD.en.md) · [中文](docs/BUILD.md)
-- [Feature comparison: Banlance vs AlDente Pro vs Macs Fan Control Pro](docs/COMPARISON.md) (中文)
-- [Model support matrix](docs/SUPPORT_MATRIX.md) (中文)
+- [Feature comparison: Banlance vs AlDente Pro vs Macs Fan Control Pro](docs/COMPARISON.en.md) · [中文](docs/COMPARISON.md)
+- [Model support matrix](docs/SUPPORT_MATRIX.en.md) · [中文](docs/SUPPORT_MATRIX.md)
 - [Research and license conclusions](docs/RESEARCH.md) (中文)
 - [Design and security model](docs/DESIGN.md) (中文)
 - [Item-by-item verification report (with evidence and unverified items)](docs/VERIFICATION.md) (中文)
@@ -137,7 +137,7 @@ Further reading:
 - [Discussions (Q&A / ideas / announcements)](https://github.com/SLKUI/banlance/discussions)
 - [SPONSORS.md](SPONSORS.md)
 
-> Usage, uninstall, FAQ and build guides are available in English. The remaining docs — comparison, support matrix, research, design, verification report and release notes — are Chinese only for now.
+> Usage, uninstall, FAQ, build, feature comparison and support matrix are available in English. The remaining docs — research, design, verification report and release notes — are Chinese only for now.
 
 ## Verification status (summary)
 
