@@ -124,20 +124,20 @@ open dist/Banlance.app
 
 Further reading:
 
-- [Usage and feature list](docs/USAGE.md)
-- [Uninstall and restore defaults](docs/UNINSTALL.md)
-- [FAQ and system limitations](docs/FAQ.md)
-- [Feature comparison: Banlance vs AlDente Pro vs Macs Fan Control Pro](docs/COMPARISON.md)
-- [Model support matrix](docs/SUPPORT_MATRIX.md)
-- [Research and license conclusions](docs/RESEARCH.md)
-- [Design and security model](docs/DESIGN.md)
-- [Build, signing, distribution and release cadence](docs/BUILD.md)
-- [Item-by-item verification report (with evidence and unverified items)](docs/VERIFICATION.md)
-- [Release notes](docs/RELEASE_NOTES.md)
+- [Usage and feature list](docs/USAGE.en.md) · [中文](docs/USAGE.md)
+- [Uninstall and restore defaults](docs/UNINSTALL.en.md) · [中文](docs/UNINSTALL.md)
+- [FAQ and system limitations](docs/FAQ.en.md) · [中文](docs/FAQ.md)
+- [Build, signing, distribution and release cadence](docs/BUILD.en.md) · [中文](docs/BUILD.md)
+- [Feature comparison: Banlance vs AlDente Pro vs Macs Fan Control Pro](docs/COMPARISON.md) (中文)
+- [Model support matrix](docs/SUPPORT_MATRIX.md) (中文)
+- [Research and license conclusions](docs/RESEARCH.md) (中文)
+- [Design and security model](docs/DESIGN.md) (中文)
+- [Item-by-item verification report (with evidence and unverified items)](docs/VERIFICATION.md) (中文)
+- [Release notes](docs/RELEASE_NOTES.md) (中文)
 - [Discussions (Q&A / ideas / announcements)](https://github.com/SLKUI/banlance/discussions)
 - [SPONSORS.md](SPONSORS.md)
 
-> The `docs/` pages are currently written in Chinese.
+> Usage, uninstall, FAQ and build guides are available in English. The remaining docs — comparison, support matrix, research, design, verification report and release notes — are Chinese only for now.
 
 ## Verification status (summary)
 

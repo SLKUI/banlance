@@ -1,5 +1,7 @@
 # 使用说明
 
+**中文** | [English](USAGE.en.md)
+
 ## 1. 安装与首次启动
 
 1. 双击 `dist/Banlance-1.0.0-macOS.dmg`，把 `Banlance.app` 拖到 `Applications`。

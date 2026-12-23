@@ -1,5 +1,7 @@
 # 构建、签名、分发与发布
 
+**中文** | [English](BUILD.en.md)
+
 ## 1. 环境要求（macOS）
 
 - macOS 13+，Swift 6 工具链（Swift 6.3.3 实测通过）；**只装 Command Line Tools 即可**完成全部构建，无需 Xcode.app。
