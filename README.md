@@ -1,5 +1,7 @@
 # 衡 Banlance
 
+**中文** | [English](README.en.md)
+
 > 为 macOS 打造的电池健康与散热控制中心，对标 AlDente Pro + Macs Fan Control Pro。
 > 原生 Swift + SwiftUI，自研实现，**不包含任何第三方运行时代码**（MIT License）。
 

@@ -1,0 +1,201 @@
+# Banlance (衡)
+
+[中文](README.md) | **English**
+
+> A battery-health and thermal-control center for macOS — the niche AlDente Pro and Macs Fan Control Pro cover.
+> Native Swift + SwiftUI, implemented from scratch, **no third-party runtime code** (MIT License).
+
+[![Latest release](https://img.shields.io/github/v/release/SLKUI/banlance?label=latest&color=2ea44f)](https://github.com/SLKUI/banlance/releases/latest)
+[![Total downloads](https://img.shields.io/github/downloads/SLKUI/banlance/total?label=downloads&color=4c8eda)](https://github.com/SLKUI/banlance/releases)
+[![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)](#download)
+[![License: MIT](https://img.shields.io/github/license/SLKUI/banlance)](LICENSE)
+
+> The screenshots below show the Chinese UI. The app is fully bilingual — switch to English under Settings → Appearance / Language.
+
+## Download
+
+**Latest: v3.0.4** · macOS 13 or later · universal (Intel + Apple silicon) · all features free, no in-app purchases
+
+| Installer | Notes |
+|---|---|
+| [**Banlance-3.0.4-macOS-universal.dmg**](https://github.com/SLKUI/banlance/releases/download/v3.0.4/Banlance-3.0.4-macOS-universal.dmg) | **Recommended**, 7.6 MB — mount and drag into Applications |
+| [Banlance-3.0.4-macOS-universal.zip](https://github.com/SLKUI/banlance/releases/download/v3.0.4/Banlance-3.0.4-macOS-universal.zip) | No mounting needed, 6.8 MB — unzip to get the `.app` |
+
+Older versions, full changelogs and previous builds: **[Releases](https://github.com/SLKUI/banlance/releases)**.
+
+- **First launch**: the build is ad-hoc signed and not notarized by Apple, so Gatekeeper blocks it once — in Finder, **right-click the app → Open** to allow it.
+- **Control access**: after launching, go to Settings → Privileged Helper → Install and enter your admin password once (it installs as a LaunchDaemon). Until then the app runs read-only and cannot write fan speeds or charge limits to the SMC.
+- **Windows**: only source code lives in `windows/` — **no Windows installer yet**.
+
+<!-- When releasing: update the version number, the dmg/zip file names and the file sizes in this section. -->
+
+![Overview](docs/screenshots/01-overview.jpg)
+
+| Battery | Cooling | About |
+|---|---|---|
+| ![Battery](docs/screenshots/02-battery.jpg) | ![Cooling](docs/screenshots/03-cooling.jpg) | ![About](docs/screenshots/04-about.jpg) |
+
+| Power-hungry apps / processes | Settings |
+|---|---|
+| ![Power-hungry apps](docs/screenshots/05-apps.jpg) | ![Settings](docs/screenshots/06-settings.jpg) |
+
+## What's new in v3.0.4 (Dec 2026)
+
+- **Power-flow diagram**: redrawn AlDente-style — adapter → computer → funnel-shaped split → chip / battery, with light flowing left to right along the whole path; plugged-in and on-battery states are drawn separately and the split ratio follows the real power draw.
+- **Charge-limit slider**: fixed the knob being stuck at 0%; dragging now moves in 5% steps (50–100%) with a 0–100 scale underneath.
+- **Redesigned segmented controls**: Appearance / Language / Temperature unit are now equal-width three-part controls with a sliding indicator — follow system, dark / light, Chinese / English, Celsius / Fahrenheit all switch precisely.
+- **Settings page**: fixed missing side padding and text clipping/overflow in the Helper, Quit and Privacy groups; when the Helper is older than the app it now shows an “update available” hint plus old → new version numbers.
+- **Cooling page**: the “Pin” button shows “Pinned” immediately, and “Follow curve” stays available while pinned.
+- **Battery page**: the adapter name gets its own line; the charge-limit card puts a larger number on the left with the slider and presets stacked on the right.
+- **Power-hungry apps page**: the top statistics now fit on a single line.
+- **About page**: new author avatar; implementation notes removed, only feature descriptions remain; the version card uses the real app icon.
+- **Sidebar brand block**: official icon plus larger “衡 / BANLANCE” wordmark.
+- **Translation**: 41 English strings added; fixed Chinese leaking into English mode.
+
+Full history: [Releases](https://github.com/SLKUI/banlance/releases) · [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md). The Chinese README keeps the detailed notes for every version.
+
+## What this is
+
+“衡” puts the two things Mac users fiddle with most into one dark interface:
+
+- **Charging management**: 50–100% charge limit, Top Up, active discharge, sailing mode, overheat protection,
+  calibration flow, scheduled tasks, health / cycle / temperature / power-flow visualisation, health history curves.
+- **Cooling management**: per-fan current / min / max / target RPM, Quiet / Balanced / Performance presets,
+  a draggable temperature-curve editor, curve-driven control from a selectable sensor, full sensor enumeration,
+  large CPU / GPU temperatures with trend lines.
+- **Menu bar panel**: a merged panel — battery on top, fans below: level bar with limit marker, six limit presets plus Top Up,
+  power flow, left/right fan RPM, five presets (including full blast), one-click restore to system auto, and the About window.
+  The menu bar icon stays resident; closing the window does not quit.
+- **Your data stays yours**: local-only by default; reports are generated only after you opt in and can optionally be pushed to
+  **your own GitHub repository**; update checks read the latest tag from **GitHub Releases**.
+- **Safety takes priority over user settings**: 95°C forces full blast; ≥85°C keeps fans at 70% or more; if the app quits, times out,
+  or loses sensor readings, control falls back to system Auto; every SMC write is read back and verified, and rolled back on failure.
+
+This is not a tool that pretends every feature works everywhere: the writable SMC keys differ between models and macOS versions,
+and the UI states plainly which capabilities are available and which are limited by the system.
+
+## Repository layout
+
+```
+Banlance/
+├── Package.swift                  SwiftPM (macOS 13+, Swift 5 language mode)
+├── Sources/
+│   ├── BanlanceKit/               Shared library: SMC transport and codecs, battery/fan/sensor reads, policy, protocols, verification
+│   ├── BanlanceDaemon/            Privileged helper (the only process that writes to the SMC)
+│   ├── BanlanceProbe/             Read-only diagnostic CLI (banlance-probe)
+│   └── BanlanceApp/               SwiftUI app (6 pages + menu bar + App Intents shortcuts)
+├── Tests/BanlanceKitTests/        Swift Testing unit tests (26 tests / 5 suites)
+├── Resources/                     Info.plist, LaunchDaemon plist, AppIcon.icns
+├── scripts/                       build_app.sh, build_intel.sh / build_arm64.sh / build_universal.sh, run_tests.sh,
+│                                  install-helper.sh, uninstall-helper.sh, make_icon.swift
+├── windows/                       Windows build (WPF C# sources + build.ps1 + Inno Setup script, not verified on this machine)
+├── docs/                          Research, design, support matrix, build, usage, FAQ, verification report, release notes, screenshots
+├── dist/                          Build output (.app / .zip / .dmg)
+├── LICENSE                        MIT
+└── THIRD_PARTY_NOTICES.md         References and license notices
+```
+
+## Quick start
+
+Requirements: macOS 13 or later; Command Line Tools are enough (full Xcode optional).
+
+```sh
+# 1) Run the unit tests
+sh scripts/run_tests.sh
+
+# 2) Build .app + .zip + .dmg (current architecture, ad-hoc signed)
+sh scripts/build_app.sh
+
+# 2b) Build a universal Intel + Apple silicon bundle (compile separately, then lipo; Command Line Tools only)
+sh scripts/build_universal_lipo.sh
+
+# 3) Run the app
+open dist/Banlance.app
+```
+
+- First launch: because the build is **ad-hoc signed** (no Apple Developer account), open it once via
+  **right-click → Open** in Finder, or run `xattr -dr com.apple.quarantine dist/Banlance.app`.
+- The app starts in **read-only mode**: battery level, temperatures, fans, power flow, power-hungry app ranking, and so on.
+- Enabling control: go to Settings → Privileged Helper → Install and enter your admin password once. The helper installs as a
+  LaunchDaemon at `/Library/LaunchDaemons/com.banlance.helper.plist` and is the only process allowed to write the SMC.
+- Removing the helper: click “Uninstall Helper and restore defaults” in Settings, or run
+  `sudo /bin/sh dist/Banlance.app/Contents/Resources/uninstall-helper.sh`. Uninstalling first restores a 100% charge limit and
+  system-auto fan control, then removes the files.
+
+Further reading:
+
+- [Usage and feature list](docs/USAGE.md)
+- [Uninstall and restore defaults](docs/UNINSTALL.md)
+- [FAQ and system limitations](docs/FAQ.md)
+- [Feature comparison: Banlance vs AlDente Pro vs Macs Fan Control Pro](docs/COMPARISON.md)
+- [Model support matrix](docs/SUPPORT_MATRIX.md)
+- [Research and license conclusions](docs/RESEARCH.md)
+- [Design and security model](docs/DESIGN.md)
+- [Build, signing, distribution and release cadence](docs/BUILD.md)
+- [Item-by-item verification report (with evidence and unverified items)](docs/VERIFICATION.md)
+- [Release notes](docs/RELEASE_NOTES.md)
+- [Discussions (Q&A / ideas / announcements)](https://github.com/SLKUI/banlance/discussions)
+- [SPONSORS.md](SPONSORS.md)
+
+> The `docs/` pages are currently written in Chinese.
+
+## Verification status (summary)
+
+Measured on: **MacBookPro16,1 (Intel i9-9880H, T2, x86_64), macOS 26.7.3, Command Line Tools only**.
+
+| Item | Status |
+|---|---|
+| Compilation (App / Helper / Probe, Release) | Verified |
+| 26 unit tests / 5 suites | Verified, all passing |
+| Read-only hardware sampling (1164 SMC keys / 50 temperature keys / 2 fans / battery and adapter) | Verified on real hardware |
+| Building .app / .zip / .dmg, signing and integrity checks | Verified |
+| Universal Intel + Apple silicon bundle (`lipo`, both architectures) | Verified (x86_64 + arm64) |
+| Privileged helper install and admin authorisation flow | Verified (install / uninstall / reinstall) |
+| Charge-limit write (BCLM) with read-back verification | Verified on real hardware (wrote 80%, read back equal) |
+| Forced fan speed and curve control (F0/F1) | Verified on real hardware |
+| Pinning each fan **individually** | Verified on real hardware (both fans written independently) |
+| Active discharge / sailing mode | Limited by model (ACEN not writable on this machine; the UI says so explicitly) |
+| Bilingual Chinese / English UI (all six pages checked) | Verified (screenshot comparison) |
+| Menu bar card panel | Compiles; appearance not manually reviewed item by item |
+| GitHub reporting / update check via GitHub Releases | Implemented; not tested against the live network |
+| Apple silicon hardware, other Intel models, macOS 13–15 | Not verified (no devices available) |
+| Windows build | Sources and scripts only; not compiled, not verified |
+
+Full per-item results, measurements and reproduction commands: [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+## Support this project
+
+❤️ **Support this project**
+
+Maintained in the developer's spare time.
+
+Current status:
+
+- The project finally runs. It burned through 23 million tokens, and a few strands of hair staged a voluntary retreat. 😿
+- Finished a bucket of instant noodles, plus a sausage and a braised egg, as a reward. 🍜
+- The developer is way too excited about everyone's feedback to sleep. 😝
+
+If this software helped you out, consider buying me a bucket of instant noodles — or a coffee.
+Bugs don't fix themselves, but instant noodles can. 🤓
+
+- 🌍 **Ko-fi:** coming soon
+- 💳 **PayPal:** coming soon
+- 🇨🇳 **WeChat Pay / Alipay** (voluntary, any amount): use the button under **About → Support** in the app to show the QR codes
+
+No pressure. Stars, issues, and PRs are also welcome. I'll read them while eating my noodles.
+
+> Donations are entirely voluntary and unlock nothing. Until Ko-fi / PayPal go live, the WeChat / Alipay QR codes are available inside the app.
+
+## Sponsors
+
+Only sponsors who **explicitly agreed to be public** appear here with their chosen nickname; everyone else is listed as “Anonymous”.
+
+| Name | Via | Date |
+|---|---|---|
+| Anonymous | — | — |
+
+Full list and how to get listed: [SPONSORS.md](SPONSORS.md). The app's “About → Thanks” reads this same file.
+
+## License
+
+[MIT](LICENSE) © 2026 Banlance contributors. References and license notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
